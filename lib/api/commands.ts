@@ -78,6 +78,77 @@ function windowPinned(port: BrowserPort, tabs: PortTab[]): PortTab[] {
 const tabUrl = (tab: PortTab) => normalizeUrl(tab.pendingUrl || tab.url);
 
 /**
+ * The addresses pinned in the window when Keep pinned tabs is on. These tabs belong to the window, not
+ * the workspace, so a client must not open them a second time.
+ */
+async function keptPinnedUrls(port: BrowserPort, windowId: number): Promise<Set<string>> {
+  if (!(await getSettings()).keepPinnedTabs) {
+    return new Set();
+  }
+  const win = await port.getWindow(windowId);
+  return new Set(windowPinned(port, win?.tabs ?? []).map(tabUrl));
+}
+
+/**
+ * Sets the tabs of an open workspace window to the saved list. A window tab whose address is on the list
+ * stays, the missing tabs open in the background, and the other tabs close. The Doca tab stays, and so do
+ * the pinned tabs when Keep pinned tabs is on. The tabs end in the order of the list.
+ */
+async function setWindowTabs(port: BrowserPort, wsId: string, windowId: number, tabs: SavedTab[], now: number): Promise<void> {
+  // Saves wait while the tabs change, so a save cannot write a half-changed window.
+  await setRestoring(wsId, now);
+  try {
+    const written = await updateWorkspace(wsId, (ws) => (ws.deleted ? null : { ...ws, tabs }), now);
+    if (!written) {
+      return;
+    }
+    await openMissingTabs(port, windowId, written);
+    const win = await port.getWindow(windowId);
+    if (!win) {
+      return;
+    }
+    const { keepPinnedTabs } = await getSettings();
+    const stays = (tab: PortTab) => parseManagerUrl(port.managerBase, tab.url) !== null || (keepPinnedTabs && tab.pinned);
+    const savedIdOf = new Map<string, string>();
+    for (const saved of written.tabs) {
+      savedIdOf.set(normalizeUrl(saved.url), saved.id);
+      savedIdOf.set(normalizeUrl(saved.finalUrl), saved.id);
+    }
+    // One window tab per saved tab. A second tab with the same address closes.
+    const shown = new Map<string, number>();
+    const close: number[] = [];
+    for (const tab of win.tabs) {
+      if (stays(tab)) {
+        continue;
+      }
+      const savedId = savedIdOf.get(tabUrl(tab));
+      if (savedId !== undefined && !shown.has(savedId)) {
+        shown.set(savedId, tab.id);
+      } else {
+        close.push(tab.id);
+      }
+    }
+    // A window closes with its last tab, so one tab stays when every tab would close.
+    if (close.length > 0 && close.length === win.tabs.length) {
+      close.shift();
+    }
+    if (close.length > 0) {
+      await port.removeTabs(close);
+    }
+    const order = written.tabs.filter((saved) => !saved.pinned).flatMap((saved) => {
+      const tabId = shown.get(saved.id);
+      return tabId === undefined ? [] : [tabId];
+    });
+    if (order.length > 1) {
+      await port.moveTabs(order, windowId, -1);
+    }
+  } finally {
+    await setRestoring(wsId, null);
+  }
+  await saveWindow(port, windowId, now);
+}
+
+/**
  * Focuses the workspace window, or opens the workspace in a new window, like Open in new window in Doca.
  * A client works in the background, so it never switches the window that the user works in.
  */
@@ -102,6 +173,7 @@ const plural = (n: number) => `${n} ${n === 1 ? 'tab' : 'tabs'}`;
  * Makes the workspace with the client's key, or updates it. A new workspace is saved closed; the
  * client opens it with `workspace.open`. An update keeps the name and the colour, which the user may
  * have changed. A merge into an open window opens the new tabs there in the background, discarded.
+ * A replace into an open window also closes the tabs that are not on the list.
  */
 async function upsert(port: BrowserPort, cmd: Upsert, client: ApiClientInfo, now: number) {
   const existing = await findByKey(cmd.key, client.id);
@@ -124,26 +196,33 @@ async function upsert(port: BrowserPort, cmd: Upsert, client: ApiClientInfo, now
 
   const windowId = await openWindow(port, existing.id);
   if (cmd.mode === 'replace') {
+    let before = existing;
+    let wanted = cmd.tabs;
     if (windowId !== null) {
-      throw new ApiError('conflict', 'The workspace is open in a window. Use mode "merge", or close the window first.');
+      // Save the window first, so that Undo puts back the tabs as the user last saw them.
+      await saveWindow(port, windowId, now);
+      before = (await getWorkspace(existing.id)) ?? existing;
+      const pinned = await keptPinnedUrls(port, windowId);
+      wanted = wanted.filter((tab) => !pinned.has(normalizeUrl(tab.url)));
     }
-    const kept = new Map(existing.tabs.map((tab) => [normalizeUrl(tab.url), tab]));
-    const tabs = cmd.tabs.slice(0, MAX_WORKSPACE_TABS).map((tab, index) => {
+    const kept = new Map(before.tabs.map((tab) => [normalizeUrl(tab.url), tab]));
+    const tabs = wanted.slice(0, MAX_WORKSPACE_TABS).map((tab, index) => {
       const same = kept.get(normalizeUrl(tab.url));
       return same ? { ...same, index } : toSaved(tab, index);
     });
-    await updateWorkspace(existing.id, (ws) => (ws.deleted ? null : { ...ws, tabs }), now);
-    await log(client, existing, `Set the workspace to ${plural(tabs.length)}`, { kind: 'replaced', wsId: existing.id, previousTabs: existing.tabs }, now);
+    if (windowId === null) {
+      await updateWorkspace(existing.id, (ws) => (ws.deleted ? null : { ...ws, tabs }), now);
+    } else {
+      await setWindowTabs(port, existing.id, windowId, tabs, now);
+    }
+    await log(client, before, `Set the workspace to ${plural(tabs.length)}`, { kind: 'replaced', wsId: existing.id, previousTabs: before.tabs }, now);
     return { id: existing.id, created: false, added: tabs.length };
   }
 
   const known = new Set(existing.tabs.flatMap((tab) => [normalizeUrl(tab.url), normalizeUrl(tab.finalUrl)]));
-  // With Keep pinned tabs on, the window's pinned tabs are not saved in the workspace, so an address that is
-  // already pinned in the window would open a second time.
-  if (windowId !== null && (await getSettings()).keepPinnedTabs) {
-    const win = await port.getWindow(windowId);
-    for (const tab of windowPinned(port, win?.tabs ?? [])) {
-      known.add(tabUrl(tab));
+  if (windowId !== null) {
+    for (const url of await keptPinnedUrls(port, windowId)) {
+      known.add(url);
     }
   }
   const missing = cmd.tabs.filter((tab) => !known.has(normalizeUrl(tab.url)));
@@ -180,7 +259,8 @@ async function log(client: ApiClientInfo, ws: Workspace, text: string, undo: Api
 
 /**
  * Undoes a logged change: deletes a workspace that a client made, removes the tabs that a merge
- * added (and closes them in an open window), or puts back the tabs that a replace changed.
+ * added (and closes them in an open window), or puts back the tabs that a replace changed (also in an
+ * open window).
  */
 export async function undoLogEntry(port: BrowserPort, entryId: string, now: number): Promise<void> {
   const entry = await getLogEntry(entryId);
@@ -219,10 +299,12 @@ export async function undoLogEntry(port: BrowserPort, entryId: string, now: numb
       await saveWindow(port, windowId, now);
     }
   } else {
-    if ((await openWindow(port, undo.wsId)) !== null) {
-      throw new Error('Close the window of this workspace, then undo again.');
+    const windowId = await openWindow(port, undo.wsId);
+    if (windowId === null) {
+      await updateWorkspace(undo.wsId, (current) => (current.deleted ? null : { ...current, tabs: undo.previousTabs }), now);
+    } else {
+      await setWindowTabs(port, undo.wsId, windowId, undo.previousTabs, now);
     }
-    await updateWorkspace(undo.wsId, (current) => (current.deleted ? null : { ...current, tabs: undo.previousTabs }), now);
   }
   await markUndone(entryId);
 }

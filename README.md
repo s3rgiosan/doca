@@ -83,7 +83,7 @@ Apps and agents talk to Doca through the Doca bridge in the `bridge` folder, whi
 |---|---|---|
 | `workspace.list` | read | Lists the workspaces, with no tabs. |
 | `workspace.get` | read | Returns one workspace and its tabs. `ref` is `{ "id": … }` or `{ "key": … }`. |
-| `workspace.upsert` | write | Makes the workspace with the client's `key`, closed, or updates it. `mode` is `merge` (default: adds missing tabs, keeps the others) or `replace` (sets the tab list; refused while the workspace is open in a window). An update keeps the name and the colour. |
+| `workspace.upsert` | write | Makes the workspace with the client's `key`, closed, or updates it. `mode` is `merge` (default: adds missing tabs, keeps the others) or `replace` (sets the tab list; in an open window it also closes the tabs that are not on the list, except the Doca tab and, with **Keep pinned tabs** on, the pinned tabs). An update keeps the name and the colour. |
 | `workspace.open` | open | Focuses the window of the workspace, or opens it in a new window, like **Open in new window**. It never switches a window you work in. |
 
 Rules:

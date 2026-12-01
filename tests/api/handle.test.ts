@@ -122,7 +122,41 @@ describe('command API handler', () => {
     const urls = (await port.getWindow(windowId))!.tabs.map((t) => t.url);
     expect(urls).toContain('https://a.test/b');
     expect((await getWorkspace(made.id))!.tabs.map((t) => t.url)).toEqual(['https://a.test/a', 'https://a.test/b']);
-    expect(code(await handle(request(upsert('proj:s5', tabs('c'), 'replace')), 5))).toBe('conflict');
+  });
+
+  it('replaces the tabs of an open window: keeps listed tabs, opens new ones, closes the rest, in list order', async () => {
+    await setApiEnabled(true);
+    await handle(request({ type: 'workspace.list' }), 1);
+    await allow();
+    const made = value(await handle(request(upsert('proj:s5', tabs('a', 'b'))), 2));
+    value(await handle(request({ type: 'workspace.open', ref: { key: 'proj:s5' } }), 3));
+    const windowId = (await windowForWorkspace(made.id))!;
+    const keptTab = (await port.getWindow(windowId))!.tabs.find((t) => t.url === 'https://a.test/b')!;
+    // A tab the user opened is not on the list, so the replace closes it.
+    await port.createTab({ windowId, url: 'https://user.test/', active: false });
+
+    value(await handle(request(upsert('proj:s5', tabs('c', 'b'), 'replace')), 4));
+    const live = (await port.getWindow(windowId))!.tabs.filter((t) => !t.url.startsWith('chrome-extension://'));
+    expect(live.map((t) => t.url)).toEqual(['https://a.test/c', 'https://a.test/b']);
+    expect(live.find((t) => t.url === 'https://a.test/b')!.id).toBe(keptTab.id);
+    expect((await getWorkspace(made.id))!.tabs.map((t) => t.url)).toEqual(['https://a.test/c', 'https://a.test/b']);
+  });
+
+  it('undoes a replace in an open window', async () => {
+    await setApiEnabled(true);
+    await handle(request({ type: 'workspace.list' }), 1);
+    await allow();
+    const made = value(await handle(request(upsert('k', tabs('a', 'b'))), 2));
+    value(await handle(request({ type: 'workspace.open', ref: { key: 'k' } }), 3));
+    const windowId = (await windowForWorkspace(made.id))!;
+    value(await handle(request(upsert('k', tabs('c'), 'replace')), 4));
+    const [replaced] = await listLog();
+    expect(replaced).toMatchObject({ summary: 'Set the workspace to 1 tab' });
+
+    await undoLogEntry(port, replaced!.id, 5);
+    const live = (await port.getWindow(windowId))!.tabs.filter((t) => !t.url.startsWith('chrome-extension://'));
+    expect(live.map((t) => t.url)).toEqual(['https://a.test/a', 'https://a.test/b']);
+    expect((await getWorkspace(made.id))!.tabs.map((t) => t.url)).toEqual(['https://a.test/a', 'https://a.test/b']);
   });
 
   it('replaces the tabs of a closed workspace and keeps the IDs of tabs that stay', async () => {
@@ -229,5 +263,19 @@ describe('command API and Keep pinned tabs', () => {
     expect(merged.added).toBe(1);
     const urls = (await port.getWindow(windowId))!.tabs.map((t) => t.url);
     expect(urls.filter((u) => u === 'https://mail.test/')).toHaveLength(1);
+  });
+
+  it('keeps the pinned tabs of the open window when a replace closes the other tabs', async () => {
+    await setup(true);
+    value(await handle(request(upsert('k', tabs('a'))), 2));
+    value(await handle(request({ type: 'workspace.open', ref: { key: 'k' } }), 3));
+    const made = (await listWorkspaces()).find((ws) => ws.externalKey === 'k')!;
+    const windowId = (await windowForWorkspace(made.id))!;
+    await port.createTab({ windowId, url: 'https://mail.test/', index: 1, pinned: true, active: false });
+    value(await handle(request(upsert('k', [{ url: 'https://mail.test/' }, { url: 'https://a.test/b' }], 'replace')), 4));
+    const urls = (await port.getWindow(windowId))!.tabs.map((t) => t.url);
+    expect(urls.filter((u) => u === 'https://mail.test/')).toHaveLength(1);
+    expect(urls).toContain('https://a.test/b');
+    expect(urls).not.toContain('https://a.test/a');
   });
 });

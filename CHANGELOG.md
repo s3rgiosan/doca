@@ -5,6 +5,12 @@ All notable changes to Doca will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- A `replace` from an app or agent now works on a workspace that is open in a window. Doca keeps the listed tabs, opens the missing ones in the background, closes the others, and puts the tabs in the order of the list. The Doca tab stays, and so do the pinned tabs when **Keep pinned tabs** is on. **Undo** of a replace also works in an open window.
+
 ## [1.3.0] - 2026-12-01
 
 ### Added

@@ -88,7 +88,7 @@ export function createDocaMcpServer(send = sendCommand) {
       title: 'Make or fill a Doca workspace',
       description:
         'Makes a Doca workspace with this key, or adds its missing tabs. A new workspace is saved closed; use open_workspace to show it. ' +
-        'mode "merge" (default) keeps the tabs that are there; "replace" sets the tab list and fails while the workspace is open in a window. ' +
+        'mode "merge" (default) keeps the tabs that are there; "replace" sets the tab list and, in an open window, closes the tabs that are not on it. ' +
         'Tabs must be http or https, at most 200 per call.',
       inputSchema: {
         key: z.string().describe('A stable key for this workspace, for example "project:sprint-5". Letters, digits, ".", "_", ":", "/" or "-".'),
