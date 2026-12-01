@@ -1,0 +1,20 @@
+{
+  "name": "doca-bridge",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Lets apps and agents on this computer reach Doca: a native messaging host, an MCP server and a CLI.",
+  "bin": {
+    "doca": "src/cli.mjs",
+    "doca-mcp": "src/mcp.mjs",
+    "doca-bridge": "src/install.mjs"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  }
+}

@@ -1,4 +1,9 @@
 import { browser } from 'wxt/browser';
+import { listClients, isApiEnabled, removeClient, setApiEnabled, updateClient, type ApiClient } from './api/clients';
+import { undoLogEntry } from './api/commands';
+import { listLog } from './api/log';
+import { getBridgeState } from './api/native';
+import type { ApiScope } from './api/types';
 import { moveTabsToNewWorkspace, moveTabsWithUndo, undoMove, type MoveUndo } from './actions/move';
 import { switchToWorkspace } from './actions/open';
 import { switchWindow } from './actions/switch';
@@ -34,7 +39,15 @@ export type Message =
   | { type: 'undo-move'; undo: MoveUndo }
   | { type: 'set-settings'; settings: Settings }
   | { type: 'export' }
-  | { type: 'import'; text: string };
+  | { type: 'import'; text: string }
+  /** The reply value is an `ApiState`. */
+  | { type: 'api-state' }
+  /** Turns the command API on or off. The background opens or closes the bridge when the value changes. */
+  | { type: 'api-set-enabled'; enabled: boolean }
+  | { type: 'api-update-client'; id: string; status?: ApiClient['status']; scopes?: Partial<Record<ApiScope, boolean>> }
+  | { type: 'api-remove-client'; id: string }
+  /** Undoes one change in the activity log. */
+  | { type: 'api-undo'; entryId: string };
 
 export type Reply = { ok: true; value?: unknown } | { ok: false; error: string };
 
@@ -81,16 +94,39 @@ async function run(msg: Message, port: BrowserPort, now: () => number): Promise<
       return exportWorkspaces(await listWorkspaces(), now());
     case 'import':
       return importText(msg.text, now());
+    case 'api-state':
+      return apiState();
+    case 'api-set-enabled':
+      return setApiEnabled(msg.enabled === true);
+    case 'api-update-client':
+      return updateClient(msg.id, { ...(msg.status === undefined ? {} : { status: msg.status }), ...(msg.scopes === undefined ? {} : { scopes: msg.scopes }) });
+    case 'api-remove-client':
+      return removeClient(msg.id);
+    case 'api-undo':
+      return undoLogEntry(port, msg.entryId, now());
     default:
       throw new Error('Unknown message.');
   }
+}
+
+export interface ApiState {
+  enabled: boolean;
+  bridge: Awaited<ReturnType<typeof getBridgeState>>;
+  clients: ApiClient[];
+  log: Awaited<ReturnType<typeof listLog>>;
+}
+
+async function apiState(): Promise<ApiState> {
+  const [enabled, bridge, clients, log] = await Promise.all([isApiEnabled(), getBridgeState(), listClients(), listLog()]);
+  return { enabled, bridge, clients, log };
 }
 
 /** Returns the number of imported workspaces. A file that cannot be read changes nothing. */
 async function importText(text: string, now: number): Promise<number> {
   const incoming = parseImport(text);
   const existing = await listWorkspaces({ includeDeleted: true });
-  const planned = planImport(incoming, new Set(existing.map((ws) => ws.id)), () => crypto.randomUUID());
+  const keys = new Set(existing.filter((ws) => !ws.deleted && ws.externalKey !== undefined).map((ws) => ws.externalKey as string));
+  const planned = planImport(incoming, new Set(existing.map((ws) => ws.id)), () => crypto.randomUUID(), keys);
   for (const ws of planned) {
     await putWorkspace(ws, now);
   }

@@ -5,6 +5,22 @@ All notable changes to Doca will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-01
+
+### Added
+
+- A command API lets apps and agents on this computer make, fill and open workspaces through the Doca bridge (native messaging host `io.github.s3rgiosan.doca`). It is off by default.
+- A **Connections** section in Settings turns the API on, lists the apps and agents that asked, lets you allow or block each one and choose what it may do, and lists their changes with **Undo**.
+- Workspaces keep the key and the client that an app or agent gave them. Export and import keep both.
+- With **Keep pinned tabs** on, a merge from an app or agent into an open workspace skips an address that is already pinned in its window.
+- A `replace` from an app or agent sets the tabs of a workspace, also when it is open in a window. Doca keeps the listed tabs, opens the missing ones in the background, closes the others, and puts the tabs in the order of the list. The Doca tab stays, and so do the pinned tabs when **Keep pinned tabs** is on. **Undo** of a replace works in an open window too.
+- The Doca bridge (`bridge` folder): the native messaging host, an MCP server for agents, a command-line client and an installer for Chrome, Chromium and Brave on macOS and Linux.
+
+### Changed
+
+- Doca asks for the `nativeMessaging` permission when you turn on Connections. It does not ask for it before.
+- Deleting a workspace that is open in a window closes its tabs, and the window with them. With **Keep pinned tabs** on, the pinned tabs stay. **Undo** opens the workspace again in a new window, with the tabs it had at the delete.
+
 ## [1.2.1] - 2026-11-23
 
 ### Added
@@ -112,7 +128,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Workspaces return to their windows after a browser restart, and a workspace that opens loads its first tab and keeps the other tabs suspended until you click them.
 - The interface follows the light or dark colour scheme of the system.
 
-[Unreleased]: https://github.com/s3rgiosan/Doca/compare/1.2.1...HEAD
+[Unreleased]: https://github.com/s3rgiosan/Doca/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/s3rgiosan/Doca/compare/1.2.1...1.3.0
 [1.2.1]: https://github.com/s3rgiosan/Doca/compare/1.2.0...1.2.1
 [1.2.0]: https://github.com/s3rgiosan/Doca/compare/1.1.0...1.2.0
 [1.1.0]: https://github.com/s3rgiosan/Doca/compare/1.0.3...1.1.0

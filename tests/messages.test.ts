@@ -152,3 +152,26 @@ describe('handleMessage', () => {
     expect(await listWorkspaces()).toHaveLength(1);
   });
 });
+
+describe('command API messages', () => {
+  beforeEach(() => fakeBrowser.reset());
+
+  it('reports the API state and changes it', async () => {
+    const port = createFakePort();
+    const { touchClient } = await import('@/lib/api/clients');
+    await touchClient({ id: 'agent', name: 'Agent' }, 1);
+    let reply = await handleMessage({ type: 'api-state' }, port, now);
+    expect(reply).toMatchObject({ ok: true, value: { enabled: false, bridge: { state: 'off' }, clients: [{ id: 'agent', status: 'pending' }], log: [] } });
+
+    await handleMessage({ type: 'api-set-enabled', enabled: true }, port, now);
+    await handleMessage({ type: 'api-update-client', id: 'agent', status: 'allowed', scopes: { write: true } }, port, now);
+    reply = await handleMessage({ type: 'api-state' }, port, now);
+    expect(reply).toMatchObject({ ok: true, value: { enabled: true, clients: [{ status: 'allowed', scopes: { read: false, write: true, open: false } }] } });
+
+    expect(await handleMessage({ type: 'api-update-client', id: 'agent', status: 'boss' as never }, port, now)).toMatchObject({ ok: false });
+    await handleMessage({ type: 'api-remove-client', id: 'agent' }, port, now);
+    reply = await handleMessage({ type: 'api-state' }, port, now);
+    expect(reply).toMatchObject({ ok: true, value: { clients: [] } });
+    expect(await handleMessage({ type: 'api-undo', entryId: 'missing' }, port, now)).toMatchObject({ ok: false, error: 'This change can no longer be undone.' });
+  });
+});

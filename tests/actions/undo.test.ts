@@ -7,7 +7,7 @@ import { handleMessage } from '@/lib/messages';
 import { parseManagerUrl } from '@/lib/model/manager-url';
 import { newWorkspace, type SavedTab, type Workspace } from '@/lib/model/workspace';
 import { getSkipFallback, setSkipFallback } from '@/lib/store/device';
-import { bindWindow, getBindings, getDeleted, markStartupDone, windowForWorkspace } from '@/lib/store/session';
+import { bindWindow, getDeleted, markStartupDone, windowForWorkspace } from '@/lib/store/session';
 import { getWorkspace, listWorkspaces, putWorkspace } from '@/lib/store/workspaces';
 import { createFakePort, FAKE_MANAGER_BASE as base, type FakePort } from '../helpers/fake-port';
 
@@ -81,48 +81,23 @@ describe('restoreWorkspace', () => {
     expect(merged.find((ws) => ws.id === 'w')!.deleted).toBe(true);
   });
 
-  it('binds the window again and brings back its manager tab', async () => {
+  it('opens a workspace that was open again in a new window, with the tabs it had at the delete', async () => {
     const port = createFakePort();
     const windowId = await windowWith(port, ['https://a.test/', 'https://b.test/']);
     const wsId = await createFromWindow(port, windowId, 'Open', 1);
+    // A tab that no save has written yet still comes back.
+    await port.createTab({ windowId, url: 'https://c.test/', active: false });
     await deleteWorkspace(port, wsId, 2);
-    expect((await urlsIn(port, windowId)).some((url) => parseManagerUrl(base, url) !== null)).toBe(false);
+    expect(await urlsIn(port, windowId)).toEqual([]);
 
     const id = await restoreWorkspace(port, wsId, 3);
-    expect(await windowForWorkspace(id)).toBe(windowId);
-    const tabs = await tabsIn(port, windowId);
+    const newWindow = await windowForWorkspace(id);
+    expect(newWindow).not.toBeNull();
+    expect(newWindow).not.toBe(windowId);
+    const tabs = await tabsIn(port, newWindow!);
     expect(parseManagerUrl(base, tabs[0]!.url)).toBe(id);
-    expect(tabs[0]!.pinned).toBe(true);
-    expect(tabs.slice(1).map((t) => t.url)).toEqual(['https://a.test/', 'https://b.test/']);
-    expect((await getWorkspace(id))!.tabs.map((t) => t.url)).toEqual(['https://a.test/', 'https://b.test/']);
+    expect(tabs.slice(1).map((t) => t.url)).toEqual(['https://a.test/', 'https://b.test/', 'https://c.test/']);
     expect((await getSkipFallback()).has(id)).toBe(false);
-  });
-
-  it('restores the workspace closed when its window now shows another workspace', async () => {
-    const port = createFakePort();
-    const windowId = await windowWith(port, ['https://a.test/']);
-    const wsId = await createFromWindow(port, windowId, 'Open', 1);
-    await deleteWorkspace(port, wsId, 2);
-    await putWorkspace(newWorkspace({ id: 'other', name: 'Other', deviceId: 'd', now: 0 }), 3);
-    await bindWindow(windowId, 'other');
-
-    const id = await restoreWorkspace(port, wsId, 4);
-    expect((await getBindings()).get(windowId)).toBe('other');
-    expect(await windowForWorkspace(id)).toBeNull();
-    expect((await getWorkspace(id))!.tabs.map((t) => t.url)).toEqual(['https://a.test/']);
-    expect((await getSkipFallback()).has(id)).toBe(true);
-  });
-
-  it('restores the workspace closed when its window closed', async () => {
-    const port = createFakePort();
-    const windowId = await windowWith(port, ['https://a.test/']);
-    const wsId = await createFromWindow(port, windowId, 'Open', 1);
-    await deleteWorkspace(port, wsId, 2);
-    port.windows.splice(0, port.windows.length);
-
-    const id = await restoreWorkspace(port, wsId, 3);
-    expect(await windowForWorkspace(id)).toBeNull();
-    expect((await getWorkspace(id))!.tabs.map((t) => t.url)).toEqual(['https://a.test/']);
   });
 
   it('keeps the skip flag of a closed workspace', async () => {

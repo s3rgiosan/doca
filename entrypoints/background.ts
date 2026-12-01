@@ -1,4 +1,5 @@
 import { browser } from 'wxt/browser';
+import { storage } from 'wxt/utils/storage';
 import { switchToWorkspace } from '@/lib/actions/open';
 import { switchWindow } from '@/lib/actions/switch';
 import { flushDue } from '@/lib/actions/save';
@@ -15,6 +16,9 @@ import {
 import { createChromePort, toPortTab } from '@/lib/browser/port';
 import { createBoot } from '@/lib/background/boot';
 import { createMessageListener, handleMessage } from '@/lib/messages';
+import { isApiEnabled } from '@/lib/api/clients';
+import { createApiHandler } from '@/lib/api/handle';
+import { createNativeBridge, NATIVE_HOST, type NativePort } from '@/lib/api/native';
 import { SAVE_DEBOUNCE_MS } from '@/lib/store/dirty';
 import { isStartupDone } from '@/lib/store/session';
 import { listWorkspaces } from '@/lib/store/workspaces';
@@ -47,6 +51,30 @@ export default defineBackground(() => {
       .then(scheduleFlush)
       .catch(logError('handle a tab change'));
   };
+
+  // Apps and agents reach Doca through the native messaging bridge. Their commands run in the same
+  // queue as the user's actions. The bridge is open only while the API is on and the permission is granted.
+  const handleApi = createApiHandler(port);
+  const bridge = createNativeBridge({
+    connect: () => browser.runtime.connectNative(NATIVE_HOST) as unknown as NativePort,
+    lastError: () => browser.runtime.lastError?.message,
+    handle: (raw, now) => boot().then(() => runAction(() => handleApi(raw, now))),
+    now: Date.now,
+    setTimer: (run, ms) => setTimeout(run, ms),
+    clearTimer: (timer) => clearTimeout(timer as ReturnType<typeof setTimeout>),
+  });
+  const syncBridge = async () => {
+    const wanted = (await isApiEnabled()) && (await browser.permissions.contains({ permissions: ['nativeMessaging'] }));
+    if (wanted) {
+      bridge.start();
+    } else {
+      bridge.stop();
+    }
+  };
+  void syncBridge().catch(logError('start the Doca bridge'));
+  storage.watch<boolean>('local:api.enabled', () => void syncBridge().catch(logError('update the Doca bridge')));
+  browser.permissions.onAdded.addListener(() => void syncBridge().catch(logError('update the Doca bridge')));
+  browser.permissions.onRemoved.addListener(() => void syncBridge().catch(logError('update the Doca bridge')));
 
   void ensureAlarm(FLUSH_ALARM, 0.5);
   void ensureAlarm(SUSPEND_ALARM, 1);
