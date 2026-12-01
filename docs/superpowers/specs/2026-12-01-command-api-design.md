@@ -18,8 +18,8 @@ Other apps and agents can ask Doca to make or update a workspace, for example "a
   - A client that is not known is saved as pending, with no scopes. Nothing runs until the user allows it.
   - Three scopes per client: `read` (tab URLs and titles), `write` (make and change workspaces), `open` (open and focus windows). The user grants each one.
 - An activity log of the last 200 changes. Undo removes a workspace that a client made, or the tabs that a merge added.
-- A rate limit per client.
-- Transport comes later and stays outside the core. Step 2 adds native messaging, so that a local bridge (MCP server, CLI) can reach Doca. The core does not depend on it.
+- A rate limit per client: 60 commands a minute.
+- The transport stays outside the core (`lib/api/handle.ts` takes a request from any transport). Native messaging is the one transport: a local bridge (MCP server, CLI) reaches Doca through it.
 
 ## Non-goals
 
@@ -46,7 +46,27 @@ Other apps and agents can ask Doca to make or update a workspace, for example "a
 - `tabs`: at most 200 per command. Each URL is `http` or `https` and at most 2048 characters. A title is at most 200 characters. Repeated URLs are dropped.
 - A merge never makes a workspace with more than 1000 tabs, the import limit.
 
+## Transport
+
+- Doca declares `nativeMessaging` as an optional permission and asks for it when the user turns on Connections.
+- While the API is on and the permission is granted, Doca keeps one native messaging port to the host `io.github.s3rgiosan.doca`. The open port keeps the service worker running (Chrome 105 and later).
+- Doca sends `{ type: 'hello', apiVersion }` first. The bridge sends `{ id, request }` and gets `{ id, reply }` back. A frame with no usable `id` is ignored.
+- A disconnect starts retries: 5 seconds, then double the wait each time, up to 5 minutes. Settings shows the last error.
+- API commands run in the same queue as the user's actions.
+
+## Bridge
+
+The `bridge` folder holds the native messaging host, an MCP server, a CLI and an installer. See `bridge/README.md`.
+
+- The host listens on a Unix socket in `~/.doca/run/` (folder mode 700, socket mode 600). Each browser starts its own host with its own socket. A client uses the newest socket that answers.
+- The installer writes a launcher with the absolute path of Node.js (the Homebrew link when Node.js comes from Homebrew) and the host manifest, whose `allowed_origins` holds only Doca's ID.
+
+## Settings
+
+Settings has a Connections section: the switch, the bridge state, one panel per client (status, scopes, Allow, Block, Remove) and the activity log with Undo. A message shows where the user acted: in the client panel, in the activity entry, under the client list or under the switch.
+
 ## Changes to existing code
 
 - `Workspace` gets optional `externalKey` and `source`.
 - Export keeps both fields. Import keeps `externalKey` only when no stored workspace and no earlier workspace in the file has it.
+- `BrowserPort` gets `getLastFocusedWindowId()`, for the pinned tabs that `workspace.open` copies.

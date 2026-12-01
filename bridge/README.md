@@ -6,7 +6,7 @@ The Doca bridge lets apps and agents on this computer use Doca's command API. It
 - `doca-mcp`: an MCP server over stdio, for agents such as Claude Code.
 - `doca`: a command-line client, for scripts.
 
-The bridge runs on macOS and Linux. It needs Node.js 22.12 or later.
+The bridge runs on macOS and Linux. It needs Node.js 22.12 or later and Doca 1.3.0 or later.
 
 ## Set up
 
@@ -48,6 +48,8 @@ node src/cli.mjs list
 node src/cli.mjs upsert --key project:sprint-5 --name "Project · Sprint 5" --tab https://example.com/a --tab https://example.com/b
 node src/cli.mjs open project:sprint-5
 ```
+
+`open` focuses the workspace window, or opens the workspace in a new window. It never switches the window you work in. With Doca's **Keep pinned tabs** on, the new window gets a pinned copy of the pinned tabs of your last window.
 
 `--tabs file.json` (or `--tabs -` for stdin) reads a JSON list of `{ "url", "title" }`. The client is `doca-cli` unless you pass `--client-id` and `--client-name`, or set `DOCA_CLIENT_ID` and `DOCA_CLIENT_NAME`. Each client ID needs its own approval in Doca.
 

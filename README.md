@@ -37,6 +37,7 @@ To update, unzip the new release into the same folder and click the reload butto
 - To delete a workspace, use **Delete** in its ⋯ menu. A message shows after the delete, with an **Undo** button.
 - If you delete the workspace of the window you are in, Doca closes this Doca tab. Doca shows no message, so the delete cannot be undone. The tabs of the window stay open.
 - Type `doca`, a space and a workspace name in the address bar to go to that workspace. Doca suggests matching workspaces as you type.
+- Apps and agents on this computer, such as Claude Code, can make, fill and open workspaces once you turn on **Connections** in Settings and allow them. See [Command API](#command-api).
 - With no workspace, the Doca tab shows **New workspace**. Until Doca loads, it shows a loading message.
 - The theme follows the light or dark setting of your system.
 
@@ -46,7 +47,7 @@ Open **Settings** at the bottom of the sidebar. You can also open the settings p
 
 - **Tab suspender.** Set the minutes after which an idle tab is suspended. The default is 20. `0` means never. The setting is the same for all workspaces. Doca does not suspend the active tab, pinned tabs, tabs that play sound, and the Doca tab.
 - **Allowlist.** List the hosts whose tabs Doca never suspends, one per line. A host also covers its subdomains.
-- **Pinned tabs.** Turn on **Keep pinned tabs** to keep pinned tabs open when the window switches to another workspace. Pinned tabs then belong to the window. Doca does not save them in a workspace. The setting is off by default.
+- **Pinned tabs.** Turn on **Keep pinned tabs** to keep pinned tabs open when the window switches to another workspace. Pinned tabs then belong to the window. Doca does not save them in a workspace. A workspace that an app or agent opens in a new window gets a pinned copy of each pinned tab of the window you used last. The setting is off by default.
 - **Connections.** Turn on **Let apps and agents use Doca** to let apps and agents on this computer make, fill and open workspaces through the Doca bridge. Doca then asks for the permission to talk to the bridge. A new app or agent shows here as waiting, and it can do nothing until you click **Allow**. For each allowed one, choose what it may do: make and change workspaces, open workspaces in windows, and read workspace tabs (off by default). **Block** stops it, and **Remove** forgets it. **Activity** lists the last changes that apps and agents made, with **Undo**. The setting is off by default.
 - **Backup.** **Export** downloads your workspaces as a JSON file. **Import** reads such a file and adds its workspaces. Import never replaces a workspace. A workspace that already exists is added again with "(imported)" after its name. Export your workspaces from time to time. The export file is your only backup.
 
