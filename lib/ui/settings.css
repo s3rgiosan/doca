@@ -131,6 +131,60 @@
   margin: 12px 0 0;
 }
 
+.settings h4 {
+  margin: 8px 0 0;
+  font-size: var(--text-base, 14px);
+  font-weight: 600;
+}
+
+.settings .clients,
+.settings .activity {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.settings .client {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+}
+
+.settings .client-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: baseline;
+}
+
+.settings .client-name {
+  font-weight: 600;
+}
+
+.settings .client-meta,
+.settings .activity .muted {
+  font-size: var(--text-sm);
+}
+
+.settings .client-scopes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings .activity-item {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--text-sm);
+}
+
 @media (max-width: 640px) {
   .settings {
     flex-direction: column;

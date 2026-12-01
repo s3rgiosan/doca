@@ -5,6 +5,19 @@ All notable changes to Doca will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- A command API lets apps and agents on this computer make, fill and open workspaces through the Doca bridge (native messaging host `io.github.s3rgiosan.doca`). It is off by default.
+- A **Connections** section in Settings turns the API on, lists the apps and agents that asked, lets you allow or block each one and choose what it may do, and lists their changes with **Undo**.
+- Workspaces keep the key and the client that an app or agent gave them. Export and import keep both.
+- The Doca bridge (`bridge` folder): the native messaging host, an MCP server for agents, a command-line client and an installer for Chrome, Chromium and Brave on macOS and Linux.
+
+### Changed
+
+- Doca asks for the `nativeMessaging` permission when you turn on Connections. It does not ask for it before.
+
 ## [1.2.1] - 2026-11-23
 
 ### Added

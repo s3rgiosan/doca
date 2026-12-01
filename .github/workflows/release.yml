@@ -26,6 +26,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Install the bridge dependencies
+        run: npm ci --prefix bridge
+
       - name: Check the version
         run: |
           version=$(node -p "require('./package.json').version")

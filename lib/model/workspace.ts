@@ -30,6 +30,10 @@ export interface Workspace {
   deletedAt: number | null;
   /** The colour key. A workspace with no valid key uses the colour that `workspaceColor` derives from its ID. */
   color?: WorkspaceColor;
+  /** The key that a command API client gave the workspace. A second upsert with this key updates the workspace. */
+  externalKey?: string;
+  /** The ID of the command API client that made the workspace. */
+  source?: string;
   tabs: SavedTab[];
 }
 
@@ -40,6 +44,8 @@ export function newWorkspace(p: {
   now: number;
   tabs?: SavedTab[];
   color?: WorkspaceColor;
+  externalKey?: string;
+  source?: string;
 }): Workspace {
   return {
     id: p.id,
@@ -51,6 +57,8 @@ export function newWorkspace(p: {
     deletedAt: null,
     tabs: p.tabs ?? [],
     ...(p.color === undefined ? {} : { color: p.color }),
+    ...(p.externalKey === undefined ? {} : { externalKey: p.externalKey }),
+    ...(p.source === undefined ? {} : { source: p.source }),
   };
 }
 

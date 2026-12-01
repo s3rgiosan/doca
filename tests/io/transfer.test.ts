@@ -157,3 +157,27 @@ describe('import validation', () => {
     expect(parsed!.tabs[0]!.title).toHaveLength(MAX_IMPORT_TEXT_LENGTH);
   });
 });
+
+describe('command API keys', () => {
+  const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const keyed = (n: number, key: string) => ({ ...ws(uuid(n)), tabs: [{ ...tab, id: uuid(100 + n) }], externalKey: key, source: 'agent' });
+  const counter = () => {
+    let n = 0;
+    return () => uuid(900 + ++n);
+  };
+
+  it('exports and reads the key and the source', () => {
+    const [parsed] = parseImport(exportWorkspaces([keyed(1, 'proj:s5')], 9));
+    expect(parsed).toMatchObject({ externalKey: 'proj:s5', source: 'agent' });
+  });
+
+  it('drops a key that is not valid', () => {
+    const [parsed] = parseImport(exportWorkspaces([keyed(1, 'has space')], 9));
+    expect(parsed!.externalKey).toBeUndefined();
+  });
+
+  it('keeps a key only when no stored or earlier workspace has it', () => {
+    const planned = planImport([keyed(1, 'a'), keyed(2, 'a'), keyed(3, 'b')], new Set(), counter(), new Set(['b']));
+    expect(planned.map((p) => p.externalKey)).toEqual(['a', undefined, undefined]);
+  });
+});

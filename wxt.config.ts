@@ -9,6 +9,8 @@ export default defineConfig({
     // The styles use color-mix(), which Chrome supports from version 111.
     minimum_chrome_version: '111',
     permissions: ['tabs', 'storage', 'alarms'],
+    // Asked only when the user turns on Connections in Settings.
+    optional_permissions: ['nativeMessaging'],
     action: { default_icon: { 16: 'toolbar/16.png', 32: 'toolbar/32.png' } },
     omnibox: { keyword: 'doca' },
     commands: {
