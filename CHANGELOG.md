@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - A `replace` from an app or agent now works on a workspace that is open in a window. Doca keeps the listed tabs, opens the missing ones in the background, closes the others, and puts the tabs in the order of the list. The Doca tab stays, and so do the pinned tabs when **Keep pinned tabs** is on. **Undo** of a replace also works in an open window.
+- Deleting a workspace that is open in a window now closes its tabs, and the window with them. With **Keep pinned tabs** on, the pinned tabs stay. **Undo** opens the workspace again in a new window, with the tabs it had at the delete.
 
 ## [1.3.0] - 2026-12-01
 

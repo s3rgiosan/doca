@@ -3,7 +3,7 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { assignWindow, createEmptyWorkspace, createFromWindow, deleteWorkspace, renameWorkspace } from '@/lib/actions/window';
 import { managerUrl, parseManagerUrl } from '@/lib/model/manager-url';
 import { newWorkspace, type SavedTab } from '@/lib/model/workspace';
-import { getSkipFallback } from '@/lib/store/device';
+import { getSkipFallback, setSettings } from '@/lib/store/device';
 import { bindWindow, getBindings, isRestoring, markStartupDone, setRestoring, windowForWorkspace } from '@/lib/store/session';
 import { getWorkspace, listWorkspaces, putWorkspace } from '@/lib/store/workspaces';
 import { createFakePort, FAKE_MANAGER_BASE as base, type FakePort } from '../helpers/fake-port';
@@ -129,14 +129,24 @@ describe('window actions', () => {
     expect((await getWorkspace('w'))!.name).toBe('Renamed');
   });
 
-  it('deletes an open workspace and keeps its tabs open', async () => {
+  it('deletes an open workspace and closes its tabs', async () => {
     const port = createFakePort();
     const windowId = await windowWith(port, ['https://a.test/']);
     const wsId = await createFromWindow(port, windowId, 'X', 5);
     await deleteWorkspace(port, wsId, 6);
-    expect(await urlsIn(port, windowId)).toEqual(['https://a.test/']);
+    expect(await urlsIn(port, windowId)).toEqual([]);
     expect((await getBindings()).size).toBe(0);
     expect((await getWorkspace(wsId))!.deleted).toBe(true);
     expect((await getSkipFallback()).has(wsId)).toBe(false);
+  });
+
+  it('keeps the pinned tabs of the window when it deletes an open workspace with Keep pinned tabs on', async () => {
+    await setSettings({ suspendAfterMinutes: 20, allowlist: [], keepPinnedTabs: true });
+    const port = createFakePort();
+    const windowId = await windowWith(port, ['https://a.test/']);
+    await port.createTab({ windowId, url: 'https://mail.test/', index: 0, pinned: true, active: false });
+    const wsId = await createFromWindow(port, windowId, 'X', 5);
+    await deleteWorkspace(port, wsId, 6);
+    expect(await urlsIn(port, windowId)).toEqual(['https://mail.test/']);
   });
 });

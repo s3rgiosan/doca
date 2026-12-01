@@ -3,11 +3,9 @@ import { captureTabs } from '../model/capture';
 import { parseManagerUrl } from '../model/manager-url';
 import { isWorkspaceColor, newWorkspace, nextColor, normalizeUrl, tombstone, type Workspace, type WorkspaceColor } from '../model/workspace';
 import { getDeviceId, getSettings, getSkipFallback, setSkipFallback } from '../store/device';
-import { markDirty } from '../store/dirty';
 import {
   bindWindow,
   forgetDeleted,
-  getBindings,
   getDeleted,
   getNotOpened,
   getTabMap,
@@ -159,15 +157,25 @@ export async function colorForNew(color: WorkspaceColor | undefined): Promise<Wo
 }
 
 /**
- * Deletes the workspace. Its window, if any, is unbound and keeps its tabs open. The record before
- * the delete stays in session storage, so that `restoreWorkspace` can undo the delete.
+ * Deletes the workspace. When its window is open, the window is saved first, then its tabs close:
+ * every tab, except the pinned tabs when Keep pinned tabs is on, since those belong to the window.
+ * The record before the delete stays in session storage, so that `restoreWorkspace` can undo the delete.
  */
 export async function deleteWorkspace(port: BrowserPort, wsId: string, now: number): Promise<void> {
-  const ws = await getWorkspace(wsId);
+  let ws = await getWorkspace(wsId);
   if (!ws || ws.deleted) {
     return;
   }
-  const windowId = await windowForWorkspace(wsId);
+  const boundId = await windowForWorkspace(wsId);
+  const windowId = boundId !== null && (await port.getWindow(boundId)) !== null ? boundId : null;
+  if (windowId !== null) {
+    // The record keeps the tabs as the user last saw them, so that an undo opens them again.
+    await saveWindow(port, windowId, now);
+    ws = (await getWorkspace(wsId)) ?? ws;
+    if (ws.deleted) {
+      return;
+    }
+  }
   await rememberDeleted({
     ws,
     windowId,
@@ -175,18 +183,21 @@ export async function deleteWorkspace(port: BrowserPort, wsId: string, now: numb
     notOpened: [...(await getNotOpened(wsId))],
     deletedAt: now,
   });
-  if (windowId !== null) {
-    await detachWindow(port, windowId);
+  if (boundId !== null) {
+    await detachWindow(port, boundId);
   }
   await setSkipFallback(wsId, false);
   await updateWorkspace(wsId, (current) => (current.deleted ? null : tombstone(current, now)), now);
+  if (windowId !== null) {
+    await closeWorkspaceTabs(port, windowId);
+  }
 }
 
 /**
  * Restores a deleted workspace with its name, colour and tabs, and returns the
  * ID of the restored workspace. The restored record gets a new ID, so the tombstone of the old ID
- * stays as it is and no merge can pair the two. A window that showed the workspace and still has no
- * workspace is bound again and gets its manager tab back. Otherwise the workspace is restored closed.
+ * stays as it is and no merge can pair the two. A workspace that was open when it was deleted opens
+ * again in a new window, because the delete closed its tabs. Otherwise the workspace is restored closed.
  */
 export async function restoreWorkspace(port: BrowserPort, wsId: string, now: number): Promise<string> {
   const deleted = await getDeleted(wsId);
@@ -201,29 +212,29 @@ export async function restoreWorkspace(port: BrowserPort, wsId: string, now: num
   if (deleted.notOpened.length > 0) {
     await setNotOpened(id, deleted.notOpened, true);
   }
-
-  const windowId = await freeWindow(port, deleted.windowId);
-  if (windowId !== null) {
-    await bindWindow(windowId, id);
+  if (deleted.windowId !== null) {
     await setSkipFallback(id, false);
-    await ensureManagerTab(port, windowId, id);
-    await markDirty(id, now);
+    await openWorkspace(port, id);
     return id;
   }
-  // A workspace whose window closed or now shows another workspace is skipped by the startup
-  // overlap fallback, like a workspace whose window the user closed.
-  await setSkipFallback(id, deleted.windowId !== null || deleted.skipFallback);
+  await setSkipFallback(id, deleted.skipFallback);
   return id;
 }
 
-/** Returns the window when it still exists and shows no workspace, else null. */
-async function freeWindow(port: BrowserPort, windowId: number | null): Promise<number | null> {
-  if (windowId === null) {
-    return null;
-  }
+/**
+ * Closes the tabs of a window that showed a deleted workspace. With Keep pinned tabs on, the pinned
+ * tabs stay. A window closes with its last tab.
+ */
+async function closeWorkspaceTabs(port: BrowserPort, windowId: number): Promise<void> {
   const win = await port.getWindow(windowId);
-  const boundTo = (await getBindings()).get(windowId);
-  return win && boundTo === undefined ? windowId : null;
+  if (!win) {
+    return;
+  }
+  const { keepPinnedTabs } = await getSettings();
+  const close = win.tabs.filter((tab) => !(keepPinnedTabs && tab.pinned)).map((tab) => tab.id);
+  if (close.length > 0) {
+    await port.removeTabs(close);
+  }
 }
 
 /** The binding is removed before the manager tab, so the close event does not create the tab again. */

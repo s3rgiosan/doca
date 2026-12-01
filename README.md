@@ -35,7 +35,8 @@ To update, unzip the new release into the same folder and click the reload butto
 - Use the search box in the Doca tab to find tabs. Click the clear button, or press `Escape`, to clear the search.
 - To move tabs, select them and use **Move to…**, or drag one tab onto a workspace in the sidebar. Once a tab is selected, **Select all** selects every tab that the search shows. **Move to…** can also make a new workspace for the tabs. A message shows after the move, with an **Undo** button.
 - To delete a workspace, use **Delete** in its ⋯ menu. A message shows after the delete, with an **Undo** button.
-- If you delete the workspace of the window you are in, Doca closes this Doca tab. Doca shows no message, so the delete cannot be undone. The tabs of the window stay open.
+- When the workspace is open in a window, the delete closes its tabs, and the window closes with them. With **Keep pinned tabs** on, the pinned tabs stay, because they belong to the window. **Undo** opens the workspace again in a new window.
+- If you delete the workspace of the window you are in, that window closes. Doca shows no message, so the delete cannot be undone.
 - Type `doca`, a space and a workspace name in the address bar to go to that workspace. Doca suggests matching workspaces as you type.
 - Apps and agents on this computer, such as Claude Code, can make, fill and open workspaces once you turn on **Connections** in Settings and allow them. See [Command API](#command-api).
 - With no workspace, the Doca tab shows **New workspace**. Until Doca loads, it shows a loading message.
