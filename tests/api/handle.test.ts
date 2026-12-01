@@ -7,6 +7,7 @@ import { listLog } from '@/lib/api/log';
 import { createRateLimiter } from '@/lib/api/rate';
 import type { ApiReply } from '@/lib/api/types';
 import { createFromWindow } from '@/lib/actions/window';
+import { setSettings } from '@/lib/store/device';
 import { markStartupDone, windowForWorkspace } from '@/lib/store/session';
 import { getWorkspace, listWorkspaces } from '@/lib/store/workspaces';
 import { createFakePort, type FakePort } from '../helpers/fake-port';
@@ -177,5 +178,62 @@ describe('command API handler', () => {
     expect(code(await handle(request({ type: 'workspace.list' }), 2))).toBe('ok');
     expect(code(await handle(request({ type: 'workspace.list' }), 3))).toBe('rate_limited');
     expect(code(await handle(request({ type: 'workspace.list' }), 70_000))).toBe('ok');
+  });
+});
+
+describe('command API and Keep pinned tabs', () => {
+  let port: FakePort;
+  let handle: ReturnType<typeof createApiHandler>;
+
+  /** A user window that shows a workspace and has two pinned tabs, and the client allowed. */
+  async function setup(keepPinnedTabs: boolean) {
+    fakeBrowser.reset();
+    await markStartupDone();
+    await setSettings({ suspendAfterMinutes: 20, allowlist: [], keepPinnedTabs });
+    port = createFakePort();
+    handle = createApiHandler(port);
+    const win = await port.createWindow('https://work.test/');
+    await port.createTab({ windowId: win.id, url: 'https://mail.test/', index: 0, pinned: true, active: false });
+    await port.createTab({ windowId: win.id, url: 'https://chat.test/', index: 1, pinned: true, active: false });
+    await createFromWindow(port, win.id, 'Mine', 1);
+    await setApiEnabled(true);
+    await handle(request({ type: 'workspace.list' }), 1);
+    await allow();
+    return win.id;
+  }
+
+  const pinnedUrls = async (windowId: number) =>
+    (await port.getWindow(windowId))!.tabs.filter((t) => t.pinned && !t.url.startsWith('chrome-extension://')).map((t) => t.url);
+
+  it('opens a new window with copies of the pinned tabs of the last focused window, and leaves that window alone', async () => {
+    const userWindow = await setup(true);
+    const before = (await port.getWindow(userWindow))!.tabs.map((t) => t.url);
+    value(await handle(request(upsert('k', tabs('a'))), 2));
+    value(await handle(request({ type: 'workspace.open', ref: { key: 'k' } }), 3));
+    const made = (await listWorkspaces()).find((ws) => ws.externalKey === 'k')!;
+    const newWindow = (await windowForWorkspace(made.id))!;
+    expect(newWindow).not.toBe(userWindow);
+    expect(await pinnedUrls(newWindow)).toEqual(['https://mail.test/', 'https://chat.test/']);
+    expect((await port.getWindow(userWindow))!.tabs.map((t) => t.url)).toEqual(before);
+    expect((await getWorkspace(made.id))!.tabs.map((t) => t.url)).toEqual(['https://a.test/a']);
+  });
+
+  it('copies no pinned tabs when Keep pinned tabs is off', async () => {
+    await setup(false);
+    value(await handle(request(upsert('k', tabs('a'))), 2));
+    value(await handle(request({ type: 'workspace.open', ref: { key: 'k' } }), 3));
+    const made = (await listWorkspaces()).find((ws) => ws.externalKey === 'k')!;
+    expect(await pinnedUrls((await windowForWorkspace(made.id))!)).toEqual([]);
+  });
+
+  it('does not open a second copy of an address that is pinned in the open window', async () => {
+    await setup(true);
+    value(await handle(request(upsert('k', tabs('a'))), 2));
+    value(await handle(request({ type: 'workspace.open', ref: { key: 'k' } }), 3));
+    const merged = value(await handle(request(upsert('k', [{ url: 'https://mail.test/' }, { url: 'https://a.test/b' }])), 4));
+    expect(merged.added).toBe(1);
+    const made = (await listWorkspaces()).find((ws) => ws.externalKey === 'k')!;
+    const urls = (await port.getWindow((await windowForWorkspace(made.id))!))!.tabs.map((t) => t.url);
+    expect(urls.filter((u) => u === 'https://mail.test/')).toHaveLength(1);
   });
 });

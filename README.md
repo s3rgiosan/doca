@@ -83,10 +83,11 @@ Apps and agents talk to Doca through the Doca bridge in the `bridge` folder, whi
 | `workspace.list` | read | Lists the workspaces, with no tabs. |
 | `workspace.get` | read | Returns one workspace and its tabs. `ref` is `{ "id": … }` or `{ "key": … }`. |
 | `workspace.upsert` | write | Makes the workspace with the client's `key`, closed, or updates it. `mode` is `merge` (default: adds missing tabs, keeps the others) or `replace` (sets the tab list; refused while the workspace is open in a window). An update keeps the name and the colour. |
-| `workspace.open` | open | Focuses the window of the workspace, or opens it in a new window. |
+| `workspace.open` | open | Focuses the window of the workspace, or opens it in a new window. It never switches a window you work in. With **Keep pinned tabs** on, the new window gets a pinned copy of each pinned tab of the window you used last. |
 
 Rules:
 
+- With **Keep pinned tabs** on, a merge into an open workspace skips an address that is already pinned in its window.
 - A key names a workspace only for the client that gave it. A client cannot change a workspace that you or another client made.
 - Tab addresses must be `http` or `https`. A command carries at most 200 tabs, and a workspace has at most 1000.
 - A client can send 60 commands a minute.

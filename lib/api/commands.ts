@@ -1,9 +1,10 @@
-import { switchToWorkspace } from '../actions/open';
+import { openWorkspace, switchToWorkspace } from '../actions/open';
 import { saveWindow } from '../actions/save';
 import { colorForNew, deleteWorkspace, openMissingTabs } from '../actions/window';
-import type { BrowserPort } from '../browser/port';
+import type { BrowserPort, PortTab } from '../browser/port';
+import { parseManagerUrl } from '../model/manager-url';
 import { newWorkspace, normalizeUrl, workspaceColor, type SavedTab, type Workspace } from '../model/workspace';
-import { getDeviceId } from '../store/device';
+import { getDeviceId, getSettings } from '../store/device';
 import { getTabMap, setRestoring, windowForWorkspace } from '../store/session';
 import { getWorkspace, listWorkspaces, putWorkspace, updateWorkspace } from '../store/workspaces';
 import { addLogEntry, getLogEntry, markUndone, type ApiUndo } from './log';
@@ -69,9 +70,45 @@ async function getForClient(port: BrowserPort, ref: WorkspaceRef, client: ApiCli
   };
 }
 
+/** The pinned tabs of a window, without the Doca tab. With Keep pinned tabs on, these belong to the window. */
+function windowPinned(port: BrowserPort, tabs: PortTab[]): PortTab[] {
+  return tabs.filter((tab) => tab.pinned && parseManagerUrl(port.managerBase, tab.url) === null);
+}
+
+const tabUrl = (tab: PortTab) => normalizeUrl(tab.pendingUrl || tab.url);
+
+/**
+ * Focuses the workspace window, or opens the workspace in a new window. A client works in the background,
+ * so it never switches the window that the user works in. With Keep pinned tabs on, the new window gets a
+ * pinned copy of each pinned tab of the window the user had focused last, as a switch in that window would keep them.
+ */
 async function openForClient(port: BrowserPort, ref: WorkspaceRef, client: ApiClientInfo) {
   const ws = await resolve(ref, client.id);
-  await switchToWorkspace(port, ws.id);
+  if ((await openWindow(port, ws.id)) !== null) {
+    await switchToWorkspace(port, ws.id);
+    return { id: ws.id };
+  }
+  const { keepPinnedTabs } = await getSettings();
+  const lastId = keepPinnedTabs ? await port.getLastFocusedWindowId() : null;
+  const last = lastId === null ? null : await port.getWindow(lastId);
+  const pinned = last ? windowPinned(port, last.tabs) : [];
+  const windowId = await openWorkspace(port, ws.id);
+  if (pinned.length > 0) {
+    const win = await port.getWindow(windowId);
+    const open = new Set(windowPinned(port, win?.tabs ?? []).map(tabUrl));
+    let index = 1;
+    for (const tab of pinned) {
+      if (open.has(tabUrl(tab))) {
+        continue;
+      }
+      open.add(tabUrl(tab));
+      try {
+        await port.createTab({ windowId, url: tab.pendingUrl || tab.url, index: index++, pinned: true, active: false });
+      } catch (error) {
+        console.warn(`Doca could not copy the pinned tab ${tab.url}`, error);
+      }
+    }
+  }
   return { id: ws.id };
 }
 
@@ -126,6 +163,14 @@ async function upsert(port: BrowserPort, cmd: Upsert, client: ApiClientInfo, now
   }
 
   const known = new Set(existing.tabs.flatMap((tab) => [normalizeUrl(tab.url), normalizeUrl(tab.finalUrl)]));
+  // With Keep pinned tabs on, the window's pinned tabs are not saved in the workspace, so an address that is
+  // already pinned in the window would open a second time.
+  if (windowId !== null && (await getSettings()).keepPinnedTabs) {
+    const win = await port.getWindow(windowId);
+    for (const tab of windowPinned(port, win?.tabs ?? [])) {
+      known.add(tabUrl(tab));
+    }
+  }
   const missing = cmd.tabs.filter((tab) => !known.has(normalizeUrl(tab.url)));
   if (existing.tabs.length + missing.length > MAX_WORKSPACE_TABS) {
     throw new ApiError('invalid', `The workspace would have more than ${MAX_WORKSPACE_TABS} tabs.`);

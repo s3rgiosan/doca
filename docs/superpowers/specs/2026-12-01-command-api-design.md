@@ -11,7 +11,7 @@ Other apps and agents can ask Doca to make or update a workspace, for example "a
   - `workspace.list`: the live workspaces, with no tabs.
   - `workspace.get`: one workspace with its tabs.
   - `workspace.upsert`: make or update the workspace with a caller key. `merge` adds missing tabs and keeps the others. `replace` sets the tab list.
-  - `workspace.open`: focus the workspace window, or open the workspace in a new window.
+  - `workspace.open`: focus the workspace window, or open the workspace in a new window. A client never switches a window that the user works in. With Keep pinned tabs on, the new window gets a pinned copy of each pinned tab of the last focused window.
 - A workspace that a client made carries `externalKey` (the caller's key) and `source` (the client ID). A second upsert with the same key updates that workspace.
 - Consent:
   - The API is off by default.
@@ -30,6 +30,7 @@ Other apps and agents can ask Doca to make or update a workspace, for example "a
 ## Anti-goals
 
 - A web page that can drive Doca without the user's consent.
+- A second copy of a tab that is pinned in the window, when Keep pinned tabs is on.
 - A `replace` that closes tabs in an open window. `replace` on a workspace with an open window is refused; the caller uses `merge` or the user closes the window first.
 
 ## Approaches

@@ -77,6 +77,9 @@ export function createFakePort(
       win.minimized = false;
       win.focused = true;
     },
+    async getLastFocusedWindowId() {
+      return (windows.find((w) => w.focused) ?? windows.at(-1))?.id ?? null;
+    },
     async createTab(p) {
       calls.push(`createTab ${p.url}`);
       if (opts.failUrls?.includes(p.url)) {
