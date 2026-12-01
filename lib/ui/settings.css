@@ -179,9 +179,22 @@
 
 .settings .activity-item {
   display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: var(--text-sm);
+}
+
+.settings .activity-main {
+  display: flex;
   gap: 12px;
   align-items: center;
   justify-content: space-between;
+}
+
+.settings .client .notice,
+.settings .activity .notice,
+.settings .connections > .notice {
+  margin: 0;
   font-size: var(--text-sm);
 }
 
