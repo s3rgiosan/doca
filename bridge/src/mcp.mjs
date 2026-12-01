@@ -106,8 +106,7 @@ export function createDocaMcpServer(send = sendCommand) {
     {
       title: 'Open a Doca workspace',
       description:
-        'Focuses the window of the Doca workspace, or opens the workspace in a new window. It never switches the window the user works in. ' +
-        "When the user keeps pinned tabs, the new window gets a pinned copy of the pinned tabs of the user's last window. Give id or key.",
+        'Focuses the window of the Doca workspace, or opens the workspace in a new window. It never switches the window the user works in. Give id or key.',
       inputSchema: refShape,
     },
     (args) => run({ type: 'workspace.open', ref: toRef(args) }),

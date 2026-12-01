@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A command API lets apps and agents on this computer make, fill and open workspaces through the Doca bridge (native messaging host `io.github.s3rgiosan.doca`). It is off by default.
 - A **Connections** section in Settings turns the API on, lists the apps and agents that asked, lets you allow or block each one and choose what it may do, and lists their changes with **Undo**.
 - Workspaces keep the key and the client that an app or agent gave them. Export and import keep both.
-- With **Keep pinned tabs** on, a workspace that an app or agent opens in a new window gets a pinned copy of each pinned tab of the window you used last, and a merge into an open workspace skips an address that is already pinned in its window.
+- With **Keep pinned tabs** on, a merge from an app or agent into an open workspace skips an address that is already pinned in its window.
 - The Doca bridge (`bridge` folder): the native messaging host, an MCP server for agents, a command-line client and an installer for Chrome, Chromium and Brave on macOS and Linux.
 
 ### Changed

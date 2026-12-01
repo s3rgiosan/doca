@@ -49,7 +49,7 @@ node src/cli.mjs upsert --key project:sprint-5 --name "Project · Sprint 5" --ta
 node src/cli.mjs open project:sprint-5
 ```
 
-`open` focuses the workspace window, or opens the workspace in a new window. It never switches the window you work in. With Doca's **Keep pinned tabs** on, the new window gets a pinned copy of the pinned tabs of your last window.
+`open` focuses the workspace window, or opens the workspace in a new window. It never switches the window you work in.
 
 `--tabs file.json` (or `--tabs -` for stdin) reads a JSON list of `{ "url", "title" }`. The client is `doca-cli` unless you pass `--client-id` and `--client-name`, or set `DOCA_CLIENT_ID` and `DOCA_CLIENT_NAME`. Each client ID needs its own approval in Doca.
 

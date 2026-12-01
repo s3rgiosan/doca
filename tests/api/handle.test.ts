@@ -205,7 +205,7 @@ describe('command API and Keep pinned tabs', () => {
   const pinnedUrls = async (windowId: number) =>
     (await port.getWindow(windowId))!.tabs.filter((t) => t.pinned && !t.url.startsWith('chrome-extension://')).map((t) => t.url);
 
-  it('opens a new window with copies of the pinned tabs of the last focused window, and leaves that window alone', async () => {
+  it('opens a new window without pinned tabs, like Open in new window, and leaves the user window alone', async () => {
     const userWindow = await setup(true);
     const before = (await port.getWindow(userWindow))!.tabs.map((t) => t.url);
     value(await handle(request(upsert('k', tabs('a'))), 2));
@@ -213,27 +213,21 @@ describe('command API and Keep pinned tabs', () => {
     const made = (await listWorkspaces()).find((ws) => ws.externalKey === 'k')!;
     const newWindow = (await windowForWorkspace(made.id))!;
     expect(newWindow).not.toBe(userWindow);
-    expect(await pinnedUrls(newWindow)).toEqual(['https://mail.test/', 'https://chat.test/']);
+    expect(await pinnedUrls(newWindow)).toEqual([]);
     expect((await port.getWindow(userWindow))!.tabs.map((t) => t.url)).toEqual(before);
-    expect((await getWorkspace(made.id))!.tabs.map((t) => t.url)).toEqual(['https://a.test/a']);
-  });
-
-  it('copies no pinned tabs when Keep pinned tabs is off', async () => {
-    await setup(false);
-    value(await handle(request(upsert('k', tabs('a'))), 2));
-    value(await handle(request({ type: 'workspace.open', ref: { key: 'k' } }), 3));
-    const made = (await listWorkspaces()).find((ws) => ws.externalKey === 'k')!;
-    expect(await pinnedUrls((await windowForWorkspace(made.id))!)).toEqual([]);
   });
 
   it('does not open a second copy of an address that is pinned in the open window', async () => {
     await setup(true);
     value(await handle(request(upsert('k', tabs('a'))), 2));
     value(await handle(request({ type: 'workspace.open', ref: { key: 'k' } }), 3));
+    const made = (await listWorkspaces()).find((ws) => ws.externalKey === 'k')!;
+    const windowId = (await windowForWorkspace(made.id))!;
+    // The user pins a tab in the workspace window. With Keep pinned tabs on, it belongs to the window, not the workspace.
+    await port.createTab({ windowId, url: 'https://mail.test/', index: 1, pinned: true, active: false });
     const merged = value(await handle(request(upsert('k', [{ url: 'https://mail.test/' }, { url: 'https://a.test/b' }])), 4));
     expect(merged.added).toBe(1);
-    const made = (await listWorkspaces()).find((ws) => ws.externalKey === 'k')!;
-    const urls = (await port.getWindow((await windowForWorkspace(made.id))!))!.tabs.map((t) => t.url);
+    const urls = (await port.getWindow(windowId))!.tabs.map((t) => t.url);
     expect(urls.filter((u) => u === 'https://mail.test/')).toHaveLength(1);
   });
 });

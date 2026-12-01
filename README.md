@@ -47,7 +47,7 @@ Open **Settings** at the bottom of the sidebar. You can also open the settings p
 
 - **Tab suspender.** Set the minutes after which an idle tab is suspended. The default is 20. `0` means never. The setting is the same for all workspaces. Doca does not suspend the active tab, pinned tabs, tabs that play sound, and the Doca tab.
 - **Allowlist.** List the hosts whose tabs Doca never suspends, one per line. A host also covers its subdomains.
-- **Pinned tabs.** Turn on **Keep pinned tabs** to keep pinned tabs open when the window switches to another workspace. Pinned tabs then belong to the window. Doca does not save them in a workspace. A workspace that an app or agent opens in a new window gets a pinned copy of each pinned tab of the window you used last. The setting is off by default.
+- **Pinned tabs.** Turn on **Keep pinned tabs** to keep pinned tabs open when the window switches to another workspace. Pinned tabs then belong to the window. Doca does not save them in a workspace. The setting is off by default.
 - **Connections.** Turn on **Let apps and agents use Doca** to let apps and agents on this computer make, fill and open workspaces through the Doca bridge. Doca then asks for the permission to talk to the bridge. A new app or agent shows here as waiting, and it can do nothing until you click **Allow**. For each allowed one, choose what it may do: make and change workspaces, open workspaces in windows, and read workspace tabs (off by default). **Block** stops it, and **Remove** forgets it. **Activity** lists the last changes that apps and agents made, with **Undo**. The setting is off by default.
 - **Backup.** **Export** downloads your workspaces as a JSON file. **Import** reads such a file and adds its workspaces. Import never replaces a workspace. A workspace that already exists is added again with "(imported)" after its name. Export your workspaces from time to time. The export file is your only backup.
 
@@ -84,7 +84,7 @@ Apps and agents talk to Doca through the Doca bridge in the `bridge` folder, whi
 | `workspace.list` | read | Lists the workspaces, with no tabs. |
 | `workspace.get` | read | Returns one workspace and its tabs. `ref` is `{ "id": … }` or `{ "key": … }`. |
 | `workspace.upsert` | write | Makes the workspace with the client's `key`, closed, or updates it. `mode` is `merge` (default: adds missing tabs, keeps the others) or `replace` (sets the tab list; refused while the workspace is open in a window). An update keeps the name and the colour. |
-| `workspace.open` | open | Focuses the window of the workspace, or opens it in a new window. It never switches a window you work in. With **Keep pinned tabs** on, the new window gets a pinned copy of each pinned tab of the window you used last. |
+| `workspace.open` | open | Focuses the window of the workspace, or opens it in a new window, like **Open in new window**. It never switches a window you work in. |
 
 Rules:
 

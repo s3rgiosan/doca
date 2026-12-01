@@ -39,8 +39,6 @@ export interface BrowserPort {
   createWindow(url: string): Promise<PortWindow>;
   /** Focuses the window. A minimized window is restored first. */
   focusWindow(windowId: number): Promise<void>;
-  /** The normal window that had the focus last, or null when there is none. */
-  getLastFocusedWindowId(): Promise<number | null>;
   createTab(p: { windowId: number; url: string; index?: number; pinned?: boolean; active: boolean }): Promise<PortTab>;
   /**
    * Returns the tab after the discard, or null when the browser did not discard it. The tab ID can change.
@@ -105,14 +103,6 @@ export function createChromePort(): BrowserPort {
         await browser.windows.update(windowId, { state: 'normal' });
       }
       await browser.windows.update(windowId, { focused: true });
-    },
-    async getLastFocusedWindowId() {
-      try {
-        const win = await browser.windows.getLastFocused({ windowTypes: ['normal'] });
-        return win.id ?? null;
-      } catch {
-        return null;
-      }
     },
     async createTab(p) {
       return toPortTab(await browser.tabs.create(p));
