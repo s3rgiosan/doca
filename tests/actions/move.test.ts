@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
 import { moveTabs, moveTabsToNewWorkspace } from '@/lib/actions/move';
 import { createFromWindow } from '@/lib/actions/window';
+import { setSettings } from '@/lib/store/device';
 import { newWorkspace, type SavedTab } from '@/lib/model/workspace';
 import { markStartupDone, windowForWorkspace } from '@/lib/store/session';
 import { getWorkspace, listWorkspaces, putWorkspace } from '@/lib/store/workspaces';
@@ -15,6 +16,7 @@ async function windowWith(port: FakePort, urls: string[]) {
   return win.id;
 }
 const tabsIn = async (port: FakePort, windowId: number) => (await port.getWindow(windowId))!.tabs;
+const keepPinned = (on: boolean) => setSettings({ suspendAfterMinutes: 20, allowlist: [], keepPinnedTabs: on });
 const closedTarget = (tabs: SavedTab[] = []) => putWorkspace(newWorkspace({ id: 'closed', name: 'Closed', deviceId: 'd', now: 0, tabs }), 1);
 
 describe('moveTabs', () => {
@@ -77,6 +79,18 @@ describe('moveTabs', () => {
     expect((await tabsIn(port, source))[0]!.id).toBe(manager.id);
   });
 
+  it('skips pinned tabs when Keep pinned tabs is on', async () => {
+    await keepPinned(true);
+    await closedTarget();
+    const port = createFakePort();
+    const source = await windowWith(port, ['https://a.test/', 'https://b.test/', 'https://c.test/']);
+    const [, b, c] = await tabsIn(port, source);
+    await port.pinTab(b!.id);
+    expect(await moveTabs(port, [b!.id, c!.id], 'closed', 2)).toEqual({ moved: 1 });
+    expect((await getWorkspace('closed'))!.tabs.map((t) => t.url)).toEqual(['https://c.test/']);
+    expect((await tabsIn(port, source)).map((t) => t.url)).toContain('https://b.test/');
+  });
+
   it('rejects a deleted target', async () => {
     const port = createFakePort();
     await expect(moveTabs(port, [1], 'missing', 2)).rejects.toThrow();
@@ -112,6 +126,17 @@ describe('moveTabsToNewWorkspace', () => {
     await createFromWindow(port, source, 'Source', 1);
     const manager = (await tabsIn(port, source))[0]!;
     await expect(moveTabsToNewWorkspace(port, [manager.id, 9999], 'Fresh', 2)).rejects.toThrow('No selected tab can move.');
+    expect((await listWorkspaces()).map((ws) => ws.name)).toEqual(['Source']);
+  });
+
+  it('creates nothing when every selected tab is pinned and Keep pinned tabs is on', async () => {
+    await keepPinned(true);
+    const port = createFakePort();
+    const source = await windowWith(port, ['https://a.test/', 'https://b.test/']);
+    await createFromWindow(port, source, 'Source', 1);
+    const b = (await tabsIn(port, source)).find((t) => t.url === 'https://b.test/')!;
+    await port.pinTab(b.id);
+    await expect(moveTabsToNewWorkspace(port, [b.id], 'Fresh', 2)).rejects.toThrow('No selected tab can move.');
     expect((await listWorkspaces()).map((ws) => ws.name)).toEqual(['Source']);
   });
 

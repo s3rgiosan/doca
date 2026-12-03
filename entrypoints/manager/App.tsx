@@ -4,6 +4,7 @@ import { toPortTab, type PortTab } from '@/lib/browser/port';
 import { nextColor, workspaceColor, type Workspace } from '@/lib/model/workspace';
 import type { MoveResult } from '@/lib/actions/move';
 import { sendMessage, type Message, type Reply } from '@/lib/messages';
+import { getSettings } from '@/lib/store/device';
 import { getBindings } from '@/lib/store/session';
 import { listWorkspaces } from '@/lib/store/workspaces';
 import type { PickerRow } from '@/lib/ui/picker';
@@ -44,18 +45,21 @@ interface State {
   workspaces: Workspace[];
   bound: Set<string>;
   tabs: PortTab[];
+  /** True when pinned tabs belong to the window, so they cannot move to another workspace. */
+  keepPinnedTabs: boolean;
 }
 
 async function loadState(): Promise<State> {
   const win = await browser.windows.getCurrent();
   const windowId = win.id ?? null;
-  const [workspaces, bindings, rawTabs] = await Promise.all([
+  const [workspaces, bindings, rawTabs, settings] = await Promise.all([
     listWorkspaces(),
     getBindings(),
     windowId === null ? Promise.resolve([]) : browser.tabs.query({ windowId }),
+    getSettings(),
   ]);
   const tabs = withoutManager(rawTabs.map(toPortTab), managerBase);
-  return { windowId, workspaces, bound: new Set(bindings.values()), tabs };
+  return { windowId, workspaces, bound: new Set(bindings.values()), tabs, keepPinnedTabs: settings.keepPinnedTabs };
 }
 
 /**
@@ -109,6 +113,11 @@ function useLiveState(): { state: State | null; loadError: string } {
     };
   }, []);
   return { state, loadError };
+}
+
+/** True when the tab can move to another workspace. With Keep pinned tabs on, a pinned tab belongs to its window. */
+function canMove(tab: PortTab, keepPinnedTabs: boolean): boolean {
+  return !(keepPinnedTabs && tab.pinned);
 }
 
 export function App() {
@@ -235,12 +244,12 @@ export function App() {
     return () => scheme.removeEventListener('change', update);
   }, [current?.name, currentColor]);
 
-  // A tab that closed or moved away cannot stay selected.
+  // A tab that closed, moved away or cannot move any more cannot stay selected.
   useEffect(() => {
     if (!state) {
       return;
     }
-    const ids = new Set(state.tabs.map((tab) => tab.id));
+    const ids = new Set(state.tabs.filter((tab) => canMove(tab, state.keepPinnedTabs)).map((tab) => tab.id));
     setSelected((old) => new Set([...old].filter((id) => ids.has(id))));
   }, [state]);
 
@@ -376,7 +385,7 @@ export function App() {
     browser.tabs.update(tabId, { active: true }).catch(() => setError('This tab is not available any more.'));
   };
 
-  const visibleIds = tabs.map((tab) => tab.id);
+  const visibleIds = tabs.filter((tab) => canMove(tab, state.keepPinnedTabs)).map((tab) => tab.id);
   const selectedVisible = visibleIds.filter((id) => selected.has(id)).length;
   const allVisibleSelected = visibleIds.length > 0 && selectedVisible === visibleIds.length;
 
@@ -691,14 +700,22 @@ export function App() {
       <ul class="tabs">
         {tabs.map((tab) => {
           const { title, showUrl } = tabLabelParts(tab.title, tab.url);
+          const movable = canMove(tab, state.keepPinnedTabs);
           return (
           <li
             key={tab.id}
             class={`tab-row${tab.active ? ' active' : ''}`}
-            draggable
+            draggable={movable}
             onDragStart={(event) => event.dataTransfer?.setData(DRAG_TYPE, String(tab.id))}
           >
-            <input type="checkbox" checked={selected.has(tab.id)} onChange={() => toggle(tab.id)} aria-label={`Select ${title}`} />
+            <input
+              type="checkbox"
+              checked={selected.has(tab.id)}
+              disabled={!movable}
+              title={movable ? undefined : 'Pinned tabs belong to this window'}
+              onChange={() => toggle(tab.id)}
+              aria-label={movable ? `Select ${title}` : `${title} is pinned to this window and cannot move`}
+            />
             <Favicon src={tab.favIconUrl} />
             <button
               class={`tab-title plain${showUrl ? '' : ' url-title'}`}

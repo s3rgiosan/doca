@@ -4,7 +4,7 @@ import type { SavedTab } from '../model/workspace';
 import { markDirty } from '../store/dirty';
 import { forgetTabIds, getBindings, getTabMap } from '../store/session';
 import { newWorkspace } from '../model/workspace';
-import { getDeviceId } from '../store/device';
+import { getDeviceId, getSettings } from '../store/device';
 import { openSavedTabs, suspendOpenedTabs } from './open';
 import { colorForNew, deleteWorkspace } from './window';
 import { getWorkspace, putWorkspace, removeWorkspace, updateWorkspace } from '../store/workspaces';
@@ -34,7 +34,8 @@ export interface MoveResult {
 /**
  * Moves tabs to another workspace. An open target gets the tabs in its window. A closed target gets
  * them in its saved list, and the tabs close only after that write succeeds.
- * The manager tab and tabs that are already in the target window are skipped.
+ * The manager tab and tabs that are already in the target window are skipped. With Keep pinned tabs
+ * on, pinned tabs are skipped too, because they belong to their window.
  */
 export async function moveTabs(port: BrowserPort, tabIds: number[], targetWsId: string, now: number): Promise<{ moved: number }> {
   const { moved } = await moveTabsWithUndo(port, tabIds, targetWsId, now);
@@ -56,11 +57,12 @@ export async function moveTabsWithUndo(port: BrowserPort, tabIds: number[], targ
     }
   }
 
+  const { keepPinnedTabs } = await getSettings();
   const wanted = new Set(tabIds);
   const moving: PortTab[] = windows
     .flatMap((win) => win.tabs)
-    .filter((tab) => wanted.has(tab.id))
-    .filter((tab) => parseManagerUrl(port.managerBase, tab.url) === null && tab.windowId !== targetWindow)
+    .filter((tab) => wanted.has(tab.id) && canLeaveWindow(port, tab, keepPinnedTabs))
+    .filter((tab) => tab.windowId !== targetWindow)
     // A tab with no URL yet cannot be saved, so it is not closed into a closed workspace.
     .filter((tab) => targetWindow !== null || tab.url !== '');
   if (moving.length === 0) {
@@ -187,11 +189,12 @@ export async function moveTabsToNewWorkspace(
   name: string,
   now: number,
 ): Promise<{ wsId: string } & MoveResult> {
+  const { keepPinnedTabs } = await getSettings();
   const wanted = new Set(tabIds);
   const windows = await port.getWindows();
   const canMove = windows
     .flatMap((win) => win.tabs)
-    .some((tab) => wanted.has(tab.id) && parseManagerUrl(port.managerBase, tab.url) === null && tab.url !== '');
+    .some((tab) => wanted.has(tab.id) && canLeaveWindow(port, tab, keepPinnedTabs) && tab.url !== '');
   if (!canMove) {
     throw new Error('No selected tab can move.');
   }
@@ -248,4 +251,12 @@ async function moveBackFromSavedList(port: BrowserPort, undo: MoveUndo, savedTab
   );
   await suspendOpenedTabs(port, opened);
   return opened.length;
+}
+
+/**
+ * True when the tab can move to another workspace. The manager tab cannot. With `keepPinned`, a pinned
+ * tab cannot either, because it belongs to its window.
+ */
+function canLeaveWindow(port: BrowserPort, tab: PortTab, keepPinned: boolean): boolean {
+  return parseManagerUrl(port.managerBase, tab.url) === null && !(keepPinned && tab.pinned);
 }
