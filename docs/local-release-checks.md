@@ -9,7 +9,7 @@ Do these checks in Chrome and in Brave. Load the build from `.output/chrome-mv3`
 | 3 | Every bound window gets its binding back after a browser restart. | | | |
 | 4 | Switching focuses the right window, including a minimized window. | | | |
 | 5 | After a workspace's window closes and the browser restarts, a window with some of the same URLs does not bind to that workspace. | | | |
-| 6 | **Move to…** an open workspace moves the tabs into its window. **Move to…** a closed workspace adds the tabs to it and closes them here. Dragging a tab onto a workspace in the sidebar moves it. With **Keep pinned tabs** on, pinned tabs cannot be selected or dragged. | | | |
+| 6 | **Move to…** an open workspace moves the tabs into its window. **Move to…** a closed workspace adds the tabs to it and closes them here. Dragging a tab onto a workspace in the sidebar moves it. With **Keep pinned tabs** on, pinned tabs show no checkbox and cannot be dragged. | | | |
 | 7 | Memory of the Doca tab with 10 windows open (Task Manager). | | | |
 | 8 | Memory drops on 30 idle tabs after the timeout. Active, pinned and audible tabs, the Doca tab and allowlisted hosts are not discarded. | | | |
 | 9 | An export from one browser imports into the other with the same workspaces and tabs. | | | |
