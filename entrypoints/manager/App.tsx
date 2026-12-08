@@ -708,14 +708,12 @@ export function App() {
             draggable={movable}
             onDragStart={(event) => event.dataTransfer?.setData(DRAG_TYPE, String(tab.id))}
           >
-            <input
-              type="checkbox"
-              checked={selected.has(tab.id)}
-              disabled={!movable}
-              title={movable ? undefined : 'Pinned tabs belong to this window'}
-              onChange={() => toggle(tab.id)}
-              aria-label={movable ? `Select ${title}` : `${title} is pinned to this window and cannot move`}
-            />
+            {/* A tab that cannot move has no checkbox. The spacer keeps the favicons in line. */}
+            {movable ? (
+              <input type="checkbox" checked={selected.has(tab.id)} onChange={() => toggle(tab.id)} aria-label={`Select ${title}`} />
+            ) : (
+              <span class="check-spacer" title="Pinned tabs belong to this window" />
+            )}
             <Favicon src={tab.favIconUrl} />
             <button
               class={`tab-title plain${showUrl ? '' : ' url-title'}`}
