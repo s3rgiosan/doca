@@ -6,9 +6,6 @@ import { serial } from './queue';
 // Each write copies the stored record first, because `getValue` returns the shared fallback object when the key is missing.
 const deletedItem = storage.defineItem<Record<string, DeletedWorkspace>>('local:deleted', { fallback: {} });
 
-/** The key that earlier versions used. Session storage clears when the browser quits. */
-const SESSION_KEY = 'session:deleted';
-
 /** A workspace as it was before its delete, so that a restore can bring it back. */
 export interface DeletedWorkspace {
   /** The record before the delete, with its tabs. */
@@ -66,15 +63,17 @@ export function forgetDeleted(wsId: string): Promise<void> {
   });
 }
 
-/** Moves the copies in session storage to local storage. A local copy wins over a session copy of the same workspace. */
-export function migrateSessionDeleted(now: number): Promise<void> {
+/**
+ * Removes the expired copies from storage. Reads hide them already, so this only frees the disk.
+ * Nothing is written when no copy expired.
+ */
+export function pruneDeleted(now: number): Promise<void> {
   return serial(async () => {
-    const session = await storage.getItem<Record<string, DeletedWorkspace>>(SESSION_KEY);
-    if (!session) {
+    const all = await deletedItem.getValue();
+    const kept = prune(all, now);
+    if (kept.length === Object.keys(all).length) {
       return;
     }
-    const all = { ...session, ...(await deletedItem.getValue()) };
-    await deletedItem.setValue(toRecord(prune(all, now)));
-    await storage.removeItem(SESSION_KEY);
+    await deletedItem.setValue(toRecord(kept));
   });
 }

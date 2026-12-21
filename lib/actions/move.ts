@@ -142,7 +142,8 @@ export async function undoMove(port: BrowserPort, undo: MoveUndo, now: number): 
   if (undo.created && !targetWindow) {
     const after = await getWorkspace(undo.wsId);
     if (after && !after.deleted && after.tabs.length === 0) {
-      await deleteWorkspace(port, undo.wsId, now);
+      // The undo removes a workspace that the move made, so Recently deleted does not list it.
+      await deleteWorkspace(port, undo.wsId, now, { remember: false });
     }
   }
   return { moved };

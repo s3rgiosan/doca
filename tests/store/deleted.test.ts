@@ -7,7 +7,7 @@ import {
   forgetDeleted,
   getDeleted,
   listDeleted,
-  migrateSessionDeleted,
+  pruneDeleted,
   rememberDeleted,
   type DeletedWorkspace,
 } from '@/lib/store/deleted';
@@ -59,17 +59,19 @@ describe('deleted store', () => {
     expect(await getDeleted('a', 1)).toBeNull();
   });
 
-  it('moves session copies to local storage', async () => {
-    await browser.storage.session.set({ deleted: { a: entry('a', 5), old: entry('old', 0) } });
-    await rememberDeleted(entry('b', 6));
-    await migrateSessionDeleted(DELETED_TTL_MS + 1);
-    expect((await listDeleted(DELETED_TTL_MS + 1)).map((d) => d.ws.id)).toEqual(['b', 'a']);
-    expect(await storedIds('session')).toEqual([]);
+  it('removes expired copies from storage at boot', async () => {
+    await rememberDeleted(entry('a', 0));
+    await rememberDeleted(entry('b', 5));
+    await pruneDeleted(DELETED_TTL_MS + 1);
+    expect(await storedIds('local')).toEqual(['b']);
   });
 
-  it('migrates nothing when the session holds no copies', async () => {
+  it('writes nothing at boot when no copy expired', async () => {
     await rememberDeleted(entry('a', 1));
-    await migrateSessionDeleted(2);
-    expect((await listDeleted(2)).map((d) => d.ws.id)).toEqual(['a']);
+    let writes = 0;
+    browser.storage.local.onChanged.addListener(() => writes++);
+    await pruneDeleted(2);
+    expect(writes).toBe(0);
+    expect(await storedIds('local')).toEqual(['a']);
   });
 });

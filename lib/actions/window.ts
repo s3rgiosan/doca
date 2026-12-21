@@ -158,8 +158,9 @@ export async function colorForNew(color: WorkspaceColor | undefined): Promise<Wo
  * Deletes the workspace. When its window is open, the window is saved first, then its tabs close:
  * every tab, except the pinned tabs when Keep pinned tabs is on, since those belong to the window.
  * The record before the delete stays in local storage for 30 days, so that `restoreWorkspace` can bring it back.
+ * With `remember: false`, no copy is kept, for a workspace that the user did not delete.
  */
-export async function deleteWorkspace(port: BrowserPort, wsId: string, now: number): Promise<void> {
+export async function deleteWorkspace(port: BrowserPort, wsId: string, now: number, options: { remember?: boolean } = {}): Promise<void> {
   let ws = await getWorkspace(wsId);
   if (!ws || ws.deleted) {
     return;
@@ -174,13 +175,15 @@ export async function deleteWorkspace(port: BrowserPort, wsId: string, now: numb
       return;
     }
   }
-  await rememberDeleted({
-    ws,
-    windowId,
-    skipFallback: (await getSkipFallback()).has(wsId),
-    notOpened: [...(await getNotOpened(wsId))],
-    deletedAt: now,
-  });
+  if (options.remember !== false) {
+    await rememberDeleted({
+      ws,
+      windowId,
+      skipFallback: (await getSkipFallback()).has(wsId),
+      notOpened: [...(await getNotOpened(wsId))],
+      deletedAt: now,
+    });
+  }
   if (boundId !== null) {
     await detachWindow(port, boundId);
   }

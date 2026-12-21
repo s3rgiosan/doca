@@ -7,7 +7,7 @@ import { handleMessage } from '@/lib/messages';
 import { parseManagerUrl } from '@/lib/model/manager-url';
 import { newWorkspace, type SavedTab, type Workspace } from '@/lib/model/workspace';
 import { getSkipFallback, setSkipFallback } from '@/lib/store/device';
-import { DELETED_TTL_MS, getDeleted } from '@/lib/store/deleted';
+import { DELETED_TTL_MS, getDeleted, listDeleted } from '@/lib/store/deleted';
 import { bindWindow, markStartupDone, windowForWorkspace } from '@/lib/store/session';
 import { getWorkspace, listWorkspaces, putWorkspace } from '@/lib/store/workspaces';
 import { createFakePort, FAKE_MANAGER_BASE as base, type FakePort } from '../helpers/fake-port';
@@ -272,6 +272,17 @@ describe('undoMove', () => {
     await undoMove(port, undo!, 3);
     expect((await getWorkspace(wsId))!.deleted).toBe(true);
     expect(await urlsIn(port, source)).toContain('https://b.test/');
+  });
+
+  it('keeps the empty workspace of an undone move out of Recently deleted', async () => {
+    const port = createFakePort();
+    const source = await windowWith(port, ['https://a.test/', 'https://b.test/']);
+    await createFromWindow(port, source, 'Source', 1);
+    const b = (await tabsIn(port, source)).find((t) => t.url === 'https://b.test/')!;
+    const { undo } = await moveTabsToNewWorkspace(port, [b.id], 'Fresh', 2);
+
+    await undoMove(port, undo!, 3);
+    expect(await listDeleted(3)).toEqual([]);
   });
 
   it('refuses when the source window shows another workspace now', async () => {

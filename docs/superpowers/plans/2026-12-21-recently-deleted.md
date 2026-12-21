@@ -26,7 +26,7 @@
 
 1. A copy that expires between the list load and the click on **Restore**: the restore refuses with "This workspace can no longer be restored." and the list reloads without it. Test in Task 2.
 2. The same copy restored twice, once by **Undo** and once from the list (or from the settings page and the Doca tab at once): the second refuses, and only one live workspace exists. Covered by the existing "restores a workspace once only" test; Task 3 reloads the list after every reply, ok or not.
-3. Copies left in `session:deleted` by the version before this one: after the update the worker restarts, the migration keeps them, merged with any local copies, newest 10, expired ones dropped. Test in Task 1.
+3. Copies left in `session:deleted` by the version before this one cannot be migrated: Chrome clears session storage when the extension reloads or updates. The final review replaced the migration with `pruneDeleted(now)` at boot.
 4. A copy read after 30 days that was never pruned by a write (no delete since): `listDeleted` and `getDeleted` both hide it. Test in Task 1.
 5. A restored name that equals a live workspace name: the restore succeeds and both show. No test needed beyond the existing restore test; Doca allows equal names.
 

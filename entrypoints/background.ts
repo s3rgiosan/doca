@@ -19,7 +19,7 @@ import { createMessageListener, handleMessage } from '@/lib/messages';
 import { isApiEnabled } from '@/lib/api/clients';
 import { createApiHandler } from '@/lib/api/handle';
 import { createNativeBridge, NATIVE_HOST, type NativePort } from '@/lib/api/native';
-import { migrateSessionDeleted } from '@/lib/store/deleted';
+import { pruneDeleted } from '@/lib/store/deleted';
 import { SAVE_DEBOUNCE_MS } from '@/lib/store/dirty';
 import { isStartupDone } from '@/lib/store/session';
 import { listWorkspaces } from '@/lib/store/workspaces';
@@ -33,10 +33,10 @@ export default defineBackground(() => {
   // User actions run one at a time, so two actions never change the same window or workspace together.
   const runAction = createActionQueue();
 
-  // The worker can stop at any time. Each start moves deleted copies that an earlier version kept in session
-  // storage, binds windows once per browser session, then saves due work.
+  // The worker can stop at any time. Each start removes expired copies of deleted workspaces, binds windows
+  // once per browser session, then saves due work.
   const boot = createBoot(async () => {
-    await migrateSessionDeleted(Date.now());
+    await pruneDeleted(Date.now());
     const startupDone = await isStartupDone();
     if (!startupDone) {
       await runStartup(port, Date.now());

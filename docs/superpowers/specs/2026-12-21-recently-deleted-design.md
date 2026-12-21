@@ -36,13 +36,14 @@ The user picked B.
 ## Design
 
 - `lib/store/session.ts`: the `deleted` item moves to `local:deleted` (likely into a new `lib/store/deleted.ts`, since it is no longer session data). `rememberDeleted`, `getDeleted` and `forgetDeleted` keep their signatures. A new `listDeleted(now)` returns the copies newest first.
-- Pruning: each write and each read drops copies older than 30 days (`DELETED_TTL_MS`), and each write keeps the 10 newest (`DELETED_KEPT`, as today).
-- Migration: at boot, copies in `session:deleted` move to `local:deleted`, and the session item is cleared.
+- Pruning: each read hides and each write drops copies older than 30 days (`DELETED_TTL_MS`), and each write keeps the 10 newest (`DELETED_KEPT`, as today). Each worker start removes expired copies from storage.
+- No migration: Chrome clears session storage when the extension reloads or updates, so copies kept by an earlier version are gone before new code runs. At boot, `pruneDeleted` removes expired copies from `local:deleted`.
+- An undo of **Move to…** that removes the empty workspace it made keeps no copy (`deleteWorkspace` with `remember: false`).
 - `restoreWorkspace` gets an option to restore closed. **Undo** keeps today's behaviour. The list restore uses the closed path: no `openWorkspace`, and the skip flag of the startup overlap fallback set to `true`, as `onWindowRemoved` sets it for a workspace whose window closed, so a window with some of the same URLs at a later startup does not take the workspace over. The recorded `windowId` is ignored on that path, since it can point to a window of an earlier browser session.
 - Messages: `list-deleted` returns `{ wsId, name, color, tabCount, deletedAt }[]`. `restore-workspace` gets an optional `open: false`. The Settings section reads and restores through these messages, so the settings page and the Doca tab both work.
 - Settings: a new `deleted` entry in `SECTIONS` after `backup`, with the Trash icon. The section reloads its list after a restore and shows the result in the status line ("Restored “Name”."). An error shows in the alert line.
 - README: a line in **Settings** for **Recently deleted**, and a line in **Use** next to the delete text.
-- Tests: storage pruning by age and count, the migration, a closed restore that opens no window, a second restore of the same copy that fails, and the Settings section list and restore.
+- Tests: storage pruning by age and count, the boot pruning, a closed restore that opens no window, a second restore of the same copy that fails, and the Settings section list and restore.
 
 ## Left to the builder
 
