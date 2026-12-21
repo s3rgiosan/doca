@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { sendMessage, type DeletedSummary } from '../messages';
+import { deletedView } from './deleted-view';
 import { tabCount } from './tab-preview';
 import { useAction } from './useAction';
 import { WorkspaceDot } from './WorkspaceDot';
@@ -18,10 +19,12 @@ const day = (at: number) => new Date(at).toLocaleDateString(undefined, { dateSty
 export function RecentlyDeleted({ Heading, headingId }: Props) {
   const [rows, setRows] = useState<DeletedSummary[] | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [failed, setFailed] = useState(false);
   const [busy, run] = useAction();
 
   const load = async () => {
     const reply = await sendMessage({ type: 'list-deleted' });
+    setFailed(!reply.ok);
     if (!reply.ok) {
       setNotice({ ok: false, text: reply.error });
       return;
@@ -40,6 +43,8 @@ export function RecentlyDeleted({ Heading, headingId }: Props) {
       await load();
     });
 
+  const view = deletedView(rows, failed);
+
   return (
     <section aria-labelledby={headingId} class="recently-deleted">
       <Heading id={headingId}>Recently deleted</Heading>
@@ -54,9 +59,9 @@ export function RecentlyDeleted({ Heading, headingId }: Props) {
             {notice.text}
           </p>
         ))}
-      {rows === null && <p class="muted">Loading…</p>}
-      {rows?.length === 0 && <p class="muted">No workspace was deleted in the last 30 days.</p>}
-      {rows !== null && rows.length > 0 && (
+      {view === 'loading' && <p class="muted">Loading…</p>}
+      {view === 'empty' && <p class="muted">No workspace was deleted in the last 30 days.</p>}
+      {view === 'list' && rows !== null && (
         <ul class="clients">
           {rows.map((row) => (
             <li key={row.wsId} class="client deleted-item">
