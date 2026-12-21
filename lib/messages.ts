@@ -18,6 +18,7 @@ import {
 import type { WorkspaceColor } from './model/workspace';
 import type { BrowserPort } from './browser/port';
 import { exportWorkspaces, parseImport, planImport } from './io/transfer';
+import { listDeleted } from './store/deleted';
 import { setSettings, type Settings } from './store/device';
 import { getWorkspace, listWorkspaces, putWorkspace } from './store/workspaces';
 
@@ -30,8 +31,13 @@ export type Message =
   /** The colour is optional. Without it, the workspace keeps its colour. */
   | { type: 'rename'; wsId: string; name: string; color?: WorkspaceColor }
   | { type: 'delete'; wsId: string }
-  /** Undoes the delete of the workspace. The reply value is the ID of the restored workspace. */
-  | { type: 'restore-workspace'; wsId: string }
+  /**
+   * Undoes the delete of the workspace. The reply value is the ID of the restored workspace.
+   * With `open: false`, the workspace is restored closed.
+   */
+  | { type: 'restore-workspace'; wsId: string; open?: boolean }
+  /** The reply value is a `DeletedSummary[]`, newest first. */
+  | { type: 'list-deleted' }
   /** The reply value is a `MoveResult`. */
   | { type: 'move-tabs'; tabIds: number[]; wsId: string }
   | { type: 'move-to-new'; tabIds: number[]; name: string }
@@ -81,7 +87,9 @@ async function run(msg: Message, port: BrowserPort, now: () => number): Promise<
     case 'delete':
       return deleteWorkspace(port, msg.wsId, now());
     case 'restore-workspace':
-      return restoreWorkspace(port, msg.wsId, now());
+      return restoreWorkspace(port, msg.wsId, now(), msg.open === false ? { open: false } : {});
+    case 'list-deleted':
+      return listDeletedSummaries(now());
     case 'move-tabs':
       return moveTabsWithUndo(port, msg.tabIds, msg.wsId, now());
     case 'move-to-new':
@@ -107,6 +115,25 @@ async function run(msg: Message, port: BrowserPort, now: () => number): Promise<
     default:
       throw new Error('Unknown message.');
   }
+}
+
+/** A deleted workspace that Settings lists. */
+export interface DeletedSummary {
+  wsId: string;
+  name: string;
+  color?: WorkspaceColor;
+  tabCount: number;
+  deletedAt: number;
+}
+
+async function listDeletedSummaries(now: number): Promise<DeletedSummary[]> {
+  return (await listDeleted(now)).map(({ ws, deletedAt }) => ({
+    wsId: ws.id,
+    name: ws.name,
+    ...(ws.color === undefined ? {} : { color: ws.color }),
+    tabCount: ws.tabs.length,
+    deletedAt,
+  }));
 }
 
 export interface ApiState {

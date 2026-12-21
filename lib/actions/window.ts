@@ -196,8 +196,11 @@ export async function deleteWorkspace(port: BrowserPort, wsId: string, now: numb
  * ID of the restored workspace. The restored record gets a new ID, so the tombstone of the old ID
  * stays as it is and no merge can pair the two. A workspace that was open when it was deleted opens
  * again in a new window, because the delete closed its tabs. Otherwise the workspace is restored closed.
+ *
+ * With `open: false`, the workspace is always restored closed, and the startup overlap fallback skips it,
+ * as for a workspace whose window closed. The recorded window can belong to an earlier browser session.
  */
-export async function restoreWorkspace(port: BrowserPort, wsId: string, now: number): Promise<string> {
+export async function restoreWorkspace(port: BrowserPort, wsId: string, now: number, options: { open?: boolean } = {}): Promise<string> {
   const deleted = await getDeleted(wsId, now);
   const current = await getWorkspace(wsId);
   if (!deleted || !current || !current.deleted) {
@@ -209,6 +212,10 @@ export async function restoreWorkspace(port: BrowserPort, wsId: string, now: num
   await forgetDeleted(wsId);
   if (deleted.notOpened.length > 0) {
     await setNotOpened(id, deleted.notOpened, true);
+  }
+  if (options.open === false) {
+    await setSkipFallback(id, true);
+    return id;
   }
   if (deleted.windowId !== null) {
     await setSkipFallback(id, false);

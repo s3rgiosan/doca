@@ -7,7 +7,7 @@ import { handleMessage } from '@/lib/messages';
 import { parseManagerUrl } from '@/lib/model/manager-url';
 import { newWorkspace, type SavedTab, type Workspace } from '@/lib/model/workspace';
 import { getSkipFallback, setSkipFallback } from '@/lib/store/device';
-import { getDeleted } from '@/lib/store/deleted';
+import { DELETED_TTL_MS, getDeleted } from '@/lib/store/deleted';
 import { bindWindow, markStartupDone, windowForWorkspace } from '@/lib/store/session';
 import { getWorkspace, listWorkspaces, putWorkspace } from '@/lib/store/workspaces';
 import { createFakePort, FAKE_MANAGER_BASE as base, type FakePort } from '../helpers/fake-port';
@@ -133,6 +133,62 @@ describe('restoreWorkspace', () => {
     expect(reply.ok).toBe(true);
     const id = (reply as { value: string }).value;
     expect((await getWorkspace(id))!.name).toBe('Work');
+  });
+
+  it('restores a workspace closed when asked, with no window', async () => {
+    const port = createFakePort();
+    const windowId = await windowWith(port, ['https://a.test/', 'https://b.test/']);
+    const wsId = await createFromWindow(port, windowId, 'Open', 1);
+    await deleteWorkspace(port, wsId, 2);
+    const windowsBefore = (await port.getWindows()).length;
+
+    const id = await restoreWorkspace(port, wsId, 3, { open: false });
+    expect(await windowForWorkspace(id)).toBeNull();
+    expect((await port.getWindows()).length).toBe(windowsBefore);
+    expect((await getWorkspace(id))!.tabs.map((t) => t.url)).toEqual(['https://a.test/', 'https://b.test/']);
+    expect((await getSkipFallback()).has(id)).toBe(true);
+  });
+
+  it('sets the skip flag on a closed restore', async () => {
+    const port = createFakePort();
+    await putWorkspace(newWorkspace({ id: 'w', name: 'Work', deviceId: 'd', now: 0 }), 1);
+    await setSkipFallback('w', false);
+    await deleteWorkspace(port, 'w', 2);
+    const id = await restoreWorkspace(port, 'w', 3, { open: false });
+    expect((await getSkipFallback()).has(id)).toBe(true);
+  });
+
+  it('refuses a copy older than 30 days', async () => {
+    const port = createFakePort();
+    await putWorkspace(newWorkspace({ id: 'w', name: 'Work', deviceId: 'd', now: 0 }), 0);
+    await deleteWorkspace(port, 'w', 0);
+    await expect(restoreWorkspace(port, 'w', DELETED_TTL_MS, { open: false })).rejects.toThrow('can no longer be restored');
+    expect(await listWorkspaces()).toEqual([]);
+  });
+
+  it('lists deleted workspaces for the settings', async () => {
+    const port = createFakePort();
+    await putWorkspace(newWorkspace({ id: 'a', name: 'a', deviceId: 'd', now: 0, tabs: saved(['https://a.test/', 'https://b.test/']), color: 'teal' }), 1);
+    await putWorkspace(newWorkspace({ id: 'b', name: 'b', deviceId: 'd', now: 0 }), 1);
+    await deleteWorkspace(port, 'a', 2);
+    await deleteWorkspace(port, 'b', 3);
+    expect(await handleMessage({ type: 'list-deleted' }, port, () => 4)).toEqual({
+      ok: true,
+      value: [
+        { wsId: 'b', name: 'b', tabCount: 0, deletedAt: 3 },
+        { wsId: 'a', name: 'a', color: 'teal', tabCount: 2, deletedAt: 2 },
+      ],
+    });
+  });
+
+  it('answers a closed restore-workspace message', async () => {
+    const port = createFakePort();
+    const windowId = await windowWith(port, ['https://a.test/']);
+    const wsId = await createFromWindow(port, windowId, 'Open', 1);
+    await handleMessage({ type: 'delete', wsId }, port, () => 2);
+    const reply = await handleMessage({ type: 'restore-workspace', wsId, open: false }, port, () => 3);
+    expect(reply.ok).toBe(true);
+    expect(await windowForWorkspace((reply as { value: string }).value)).toBeNull();
   });
 });
 
