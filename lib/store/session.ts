@@ -1,5 +1,4 @@
 import { storage } from 'wxt/utils/storage';
-import type { Workspace } from '../model/workspace';
 import { serial } from './queue';
 
 // Each write copies the stored record first, because `getValue` returns the shared fallback object when the key is missing.
@@ -9,7 +8,6 @@ const tabMapItem = storage.defineItem<Record<string, string>>('session:tabMap', 
 const restoringItem = storage.defineItem<Record<string, number>>('session:restoring', { fallback: {} });
 const notOpenedItem = storage.defineItem<Record<string, string[]>>('session:notOpened', { fallback: {} });
 const startupItem = storage.defineItem<boolean>('session:startupDone', { fallback: false });
-const deletedItem = storage.defineItem<Record<string, DeletedWorkspace>>('session:deleted', { fallback: {} });
 
 function toMap(record: Record<string, string>): Map<number, string> {
   return new Map(Object.entries(record).map(([id, value]) => [Number(id), value]));
@@ -121,43 +119,5 @@ export function setNotOpened(wsId: string, savedIds: string[], replace: boolean)
     savedIds.forEach((id) => ids.add(id));
     all[wsId] = [...ids];
     await notOpenedItem.setValue(all);
-  });
-}
-
-/** A workspace as it was before its delete, so that an undo can restore it. */
-export interface DeletedWorkspace {
-  /** The record before the delete, with its tabs. */
-  ws: Workspace;
-  /** The window that showed the workspace, or null when it was closed. */
-  windowId: number | null;
-  /** The skip flag of the startup overlap fallback before the delete. */
-  skipFallback: boolean;
-  /** Saved tab IDs that could not open in the window of the workspace. */
-  notOpened: string[];
-  deletedAt: number;
-}
-
-/** The number of deleted workspaces that an undo can restore. Older ones are forgotten. */
-export const DELETED_KEPT = 10;
-
-export function rememberDeleted(entry: DeletedWorkspace): Promise<void> {
-  return serial(async () => {
-    const all = { ...(await deletedItem.getValue()), [entry.ws.id]: entry };
-    const newest = Object.values(all)
-      .sort((a, b) => b.deletedAt - a.deletedAt)
-      .slice(0, DELETED_KEPT);
-    await deletedItem.setValue(Object.fromEntries(newest.map((item) => [item.ws.id, item])));
-  });
-}
-
-export async function getDeleted(wsId: string): Promise<DeletedWorkspace | null> {
-  return (await deletedItem.getValue())[wsId] ?? null;
-}
-
-export function forgetDeleted(wsId: string): Promise<void> {
-  return serial(async () => {
-    const all = { ...(await deletedItem.getValue()) };
-    delete all[wsId];
-    await deletedItem.setValue(all);
   });
 }

@@ -7,7 +7,8 @@ import { handleMessage } from '@/lib/messages';
 import { parseManagerUrl } from '@/lib/model/manager-url';
 import { newWorkspace, type SavedTab, type Workspace } from '@/lib/model/workspace';
 import { getSkipFallback, setSkipFallback } from '@/lib/store/device';
-import { bindWindow, getDeleted, markStartupDone, windowForWorkspace } from '@/lib/store/session';
+import { getDeleted } from '@/lib/store/deleted';
+import { bindWindow, markStartupDone, windowForWorkspace } from '@/lib/store/session';
 import { getWorkspace, listWorkspaces, putWorkspace } from '@/lib/store/workspaces';
 import { createFakePort, FAKE_MANAGER_BASE as base, type FakePort } from '../helpers/fake-port';
 
@@ -62,7 +63,7 @@ describe('restoreWorkspace', () => {
     expect(restored.tabs).toEqual(saved(['https://a.test/']));
     expect((await getWorkspace('w'))!.deleted).toBe(true);
     expect((await listWorkspaces()).map((w) => w.id)).toEqual([id]);
-    expect(await getDeleted('w')).toBeNull();
+    expect(await getDeleted('w', 3)).toBeNull();
   });
 
   it('writes a restored copy that a merge with the tombstone keeps', async () => {

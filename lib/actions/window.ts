@@ -2,14 +2,12 @@ import type { BrowserPort, PortTab } from '../browser/port';
 import { captureTabs } from '../model/capture';
 import { parseManagerUrl } from '../model/manager-url';
 import { isWorkspaceColor, newWorkspace, nextColor, normalizeUrl, tombstone, type Workspace, type WorkspaceColor } from '../model/workspace';
+import { forgetDeleted, getDeleted, rememberDeleted } from '../store/deleted';
 import { getDeviceId, getSettings, getSkipFallback, setSkipFallback } from '../store/device';
 import {
   bindWindow,
-  forgetDeleted,
-  getDeleted,
   getNotOpened,
   getTabMap,
-  rememberDeleted,
   setNotOpened,
   setRestoring,
   setTabIds,
@@ -159,7 +157,7 @@ export async function colorForNew(color: WorkspaceColor | undefined): Promise<Wo
 /**
  * Deletes the workspace. When its window is open, the window is saved first, then its tabs close:
  * every tab, except the pinned tabs when Keep pinned tabs is on, since those belong to the window.
- * The record before the delete stays in session storage, so that `restoreWorkspace` can undo the delete.
+ * The record before the delete stays in local storage for 30 days, so that `restoreWorkspace` can bring it back.
  */
 export async function deleteWorkspace(port: BrowserPort, wsId: string, now: number): Promise<void> {
   let ws = await getWorkspace(wsId);
@@ -200,7 +198,7 @@ export async function deleteWorkspace(port: BrowserPort, wsId: string, now: numb
  * again in a new window, because the delete closed its tabs. Otherwise the workspace is restored closed.
  */
 export async function restoreWorkspace(port: BrowserPort, wsId: string, now: number): Promise<string> {
-  const deleted = await getDeleted(wsId);
+  const deleted = await getDeleted(wsId, now);
   const current = await getWorkspace(wsId);
   if (!deleted || !current || !current.deleted) {
     throw new Error('This workspace can no longer be restored.');
