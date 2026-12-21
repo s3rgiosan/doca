@@ -217,3 +217,13 @@
     white-space: nowrap;
   }
 }
+
+/* The colour dot has no text baseline, so the head of a deleted workspace centres its items. */
+.settings .deleted-item .client-head {
+  align-items: center;
+}
+
+.settings .recently-deleted > .notice {
+  margin: 0;
+  font-size: var(--text-sm);
+}

@@ -5,6 +5,12 @@ All notable changes to Doca will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Settings → Recently deleted** lists the workspaces deleted in the last 30 days, and **Restore** brings one back, also after a browser restart.
+
 ## [1.3.2] - 2026-12-08
 
 ### Fixed

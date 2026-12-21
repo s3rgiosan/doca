@@ -34,9 +34,9 @@ To update, unzip the new release into the same folder and click the reload butto
 - In the Doca tab, rest the pointer on a workspace in the sidebar, or move the keyboard focus to it, to see its saved tabs. The card lists the first 10 tabs. Press `Escape` to close it.
 - Use the search box in the Doca tab to find tabs. Click the clear button, or press `Escape`, to clear the search.
 - To move tabs, select them and use **Move to…**, or drag one tab onto a workspace in the sidebar. Once a tab is selected, **Select all** selects every tab that the search shows. **Move to…** can also make a new workspace for the tabs. A message shows after the move, with an **Undo** button.
-- To delete a workspace, use **Delete** in its ⋯ menu. A message shows after the delete, with an **Undo** button.
+- To delete a workspace, use **Delete** in its ⋯ menu. A message shows after the delete, with an **Undo** button. After the message goes away, restore the workspace from **Settings → Recently deleted**.
 - When the workspace is open in a window, the delete closes its tabs, and the window closes with them. With **Keep pinned tabs** on, the pinned tabs stay, because they belong to the window. **Undo** opens the workspace again in a new window.
-- If you delete the workspace of the window you are in, that window closes. Doca shows no message, so the delete cannot be undone.
+- If you delete the workspace of the window you are in, that window closes. Doca shows no message. Restore the workspace from **Settings → Recently deleted**.
 - Type `doca`, a space and a workspace name in the address bar to go to that workspace. Doca suggests matching workspaces as you type.
 - Apps and agents on this computer, such as Claude Code, can make, fill and open workspaces once you turn on **Connections** in Settings and allow them. See [Command API](#command-api).
 - With no workspace, the Doca tab shows **New workspace**. Until Doca loads, it shows a loading message.
@@ -51,6 +51,7 @@ Open **Settings** at the bottom of the sidebar. You can also open the settings p
 - **Pinned tabs.** Turn on **Keep pinned tabs** to keep pinned tabs open when the window switches to another workspace. Pinned tabs then belong to the window. Doca does not save them in a workspace. The setting is off by default.
 - **Connections.** Turn on **Let apps and agents use Doca** to let apps and agents on this computer make, fill and open workspaces through the Doca bridge. Doca then asks for the permission to talk to the bridge. A new app or agent shows here as waiting, and it can do nothing until you click **Allow**. For each allowed one, choose what it may do: make and change workspaces, open workspaces in windows, and read workspace tabs (off by default). **Block** stops it, and **Remove** forgets it. **Activity** lists the last changes that apps and agents made, with **Undo**. The setting is off by default.
 - **Backup.** **Export** downloads your workspaces as a JSON file. **Import** reads such a file and adds its workspaces. Import never replaces a workspace. A workspace that already exists is added again with "(imported)" after its name. Export your workspaces from time to time. The export file is your only backup.
+- **Recently deleted.** Lists the workspaces that you deleted in the last 30 days, at most the 10 newest. **Restore** brings a workspace back with its name, colour and tabs. It shows in the sidebar, closed. The list stays after the browser restarts.
 
 When you close the settings in the Doca tab with edits that are not saved, Doca asks **Save changes?**. The settings page asks the browser to confirm before you leave it with edits that are not saved.
 

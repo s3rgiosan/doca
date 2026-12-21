@@ -3,7 +3,8 @@ import { sendMessage } from '../messages';
 import { getSettings } from '../store/device';
 import { Icon } from './Icon';
 import { Connections } from './Connections';
-import { HardDrive, Pin, Plug, Timer } from './icons';
+import { RecentlyDeleted } from './RecentlyDeleted';
+import { HardDrive, Pin, Plug, Timer, Trash } from './icons';
 import { formValues, hasUnsavedChanges, type SettingsForm } from './settings-form';
 import { useAction } from './useAction';
 import './settings.css';
@@ -12,12 +13,13 @@ function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-type Section = 'suspender' | 'pinned' | 'backup' | 'connections';
+type Section = 'suspender' | 'pinned' | 'backup' | 'deleted' | 'connections';
 
 const SECTIONS = [
   { id: 'suspender', label: 'Tab suspender', icon: Timer },
   { id: 'pinned', label: 'Pinned tabs', icon: Pin },
   { id: 'backup', label: 'Backup', icon: HardDrive },
+  { id: 'deleted', label: 'Recently deleted', icon: Trash },
   { id: 'connections', label: 'Connections', icon: Plug },
 ] as const;
 
@@ -31,7 +33,7 @@ interface Props {
 }
 
 /**
- * The suspender settings, the pinned tab setting, the backup and the connections in two panes: the sections on the left, the selected section
+ * The suspender settings, the pinned tab setting, the backup, the recently deleted workspaces and the connections in two panes: the sections on the left, the selected section
  * on the right. The settings page and the Doca tab both show it.
  */
 export function Settings(props: Props) {
@@ -210,6 +212,8 @@ export function Settings(props: Props) {
             </div>
           </section>
         )}
+
+        {section === 'deleted' && <RecentlyDeleted Heading={Heading} headingId={`${minutesId}-deleted`} />}
 
         {section === 'connections' && <Connections Heading={Heading} headingId={`${minutesId}-connections`} />}
 
